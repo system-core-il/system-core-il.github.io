@@ -182,6 +182,7 @@
             if (keep && e === document.activeElement) return; var f = F[e.dataset.k], x = line(e.dataset.l);
             e.value = f.text(x); e.disabled = !!(f.off && f.off(x)); if (f.off) e.placeholder = e.disabled ? '' : f.ph;
         });
+        document.getElementById('ctBody').inert = busy; // בזמן שמירה לא כותבים, כדי שלא יימחק מה שנכתב
         var h = document.getElementById('ctHint'); if (h) { h.innerHTML = hint(l); var ph = document.getElementById('ctPic'), pid = l.p ? l.p.id : ''; if (ph.dataset.p !== pid) { ph.dataset.p = pid; ph.innerHTML = l.p ? pic(l.p, 'big') : ''; } h.parentNode.hidden = !h.innerHTML && !ph.innerHTML; }
         lit('invSaveBtn', !busy && !!l.p && l.q !== '' && (!l.row || changed(l))); lit('ctOpen', !busy && !!S.from && S.till >= S.from); lit('ctExt', !busy && !!S.to && S.data.current && S.to !== S.data.current.to);
         lit('ctAll', !busy && signedBy()); d.querySelectorAll('[data-act="ok1"]').forEach(function (b) { lit(b, !busy && signedBy()); });
