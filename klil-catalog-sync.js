@@ -275,17 +275,43 @@
         });
         return map;
     }
+    function scopeNow() {
+        var a = admTok(), c = custTok();
+        return a ? 'a' : (c ? 'c' + c.slice(0, 8) : 'p');
+    }
+    // 31.12 (יורם): פרופיל של לקוח אחד וקיר מסך יורדים מהמכשיר ומהמסך ברגע שמי שמחובר מתחלף, עוד לפני שהשרת עונה.
+    // מי שמותר לו לראות מקבל אותם מיד מהשרת
+    function isPrivate(d) { return !!d && (Array.isArray(d.onlyCustomers) || d.division === 'curtain'); }
+    function dropPrivate() {
+        var map = readLocalMap(), ids = Object.keys(map.edits).filter(function (id) { return isPrivate(map.edits[id]); });
+        if (!ids.length) return;
+        ids.forEach(function (id) { delete map.edits[id]; });
+        writeLocal(map);
+        ids.forEach(function (id) {
+            Array.prototype.forEach.call(document.querySelectorAll('.item-row[data-id="' + id.replace(/["\\]/g, '') + '"]'), function (r) { r.remove(); });
+        });
+    }
+    var lastScope = '';
+    function watchScope() {
+        var s = scopeNow();
+        if (s === lastScope) return;
+        lastScope = s;
+        dropPrivate();
+        cycle(true);
+    }
     async function pull(full) {
-        if (st.pulling) return;
+        if (st.pulling) { if (full) st.again = true; return; }
         st.pulling = true;
         try {
             await flushPending();
             // 20.12: לקוח שנפתח לו קיר מסך מקבל אותו מהשרת לפי הטוקן שלו. מי שמחובר משתנה = משיכה מלאה
-            var atok = admTok(), ctok = custTok(), tok = atok || ctok, scope = atok ? 'a' : (ctok ? 'c' + ctok.slice(0, 8) : 'p');
-            if (lsGet(SCOPE_KEY, null) !== scope) full = true;
+            var tok = admTok() || custTok(), scope = scopeNow();
+            if (lsGet(SCOPE_KEY, null) !== scope) { dropPrivate(); full = true; }
             var since = full ? null : lsGet(SINCE_KEY, null);
             var r = await rpc('klil_catalog_list', { p_since: since, p_token: tok || null });
             if (r && r.ok && since && !st.serverNonEmpty) { since = null; r = await rpc('klil_catalog_list', { p_since: null, p_token: tok || null }); }
+            // מי שמחובר התחלף בזמן שהשרת ענה: התשובה לא שלו, ומבקשים שוב
+            if (scopeNow() !== scope) { st.again = true; return; }
             if (!r || !r.ok) { st.lastPullOk = false; st.lastError = r && r.reason; return; }
             lsSet(SCOPE_KEY, scope);
             st.lastPullOk = true;
@@ -314,6 +340,7 @@
         } finally {
             st.firstPullDone = true;
             st.pulling = false;
+            if (st.again) { st.again = false; setTimeout(function () { cycle(true); }, 0); }
         }
     }
     function shiftBack(iso) {
@@ -546,7 +573,10 @@
         // משיכה מלאה בכל טעינת דף: השרת הוא מקור האמת
         lsSet(SINCE_KEY, null);
         lastToken = token();
+        lastScope = scopeNow();
+        if (lsGet(SCOPE_KEY, null) !== lastScope) dropPrivate();
         cycle(true).then(refreshLocks);
+        setInterval(watchScope, 300);
         setInterval(refreshLocks, 120000);
         setInterval(function () {
             if (document.hidden) return;

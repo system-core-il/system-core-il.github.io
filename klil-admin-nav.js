@@ -414,7 +414,7 @@
             // 26.12 (יורם): החץ סוגר כל קבוצה, גם כשהמסך הפתוח שייך אליה. קבוצה שלא נסגרה בחץ נפתחת לבד כשנכנסים למסך שלה
             var open = st.closed[sec.key] ? false : (st.open[sec.key] || hasActive);
             // 27.12 (יורם: "להתאים את זה לפלאפון"): בטלפון פתוחה קבוצה אחת בלבד, זו שנלחצה או זו של המסך הפתוח
-            if (isPhone()) open = st.phoneOpen ? st.phoneOpen === sec.key : hasActive;
+            if (isPhone()) open = st.phoneOpen ? st.phoneOpen === sec.key : (hasActive && !st.phoneShut);
             h += '<div class="kn-sec' + (open ? ' open' : '') + (hasActive ? ' has-active' : '') + '" data-sec="' + sec.key + '">';
             if (items.length === 1) {
                 var sb = badgeText(items[0].badge);
@@ -451,7 +451,7 @@
         if (!f) return;
         st.current = key;
         st.open[f.sec.key] = true; st.closed[f.sec.key] = false;
-        st.phoneOpen = '';
+        st.phoneOpen = ''; st.phoneShut = false;
         st.switching = true;
         try {
             if (typeof window.switchMgrTab === 'function') window.switchMgrTab(f.item.tab);
@@ -556,7 +556,13 @@
     }
     function toggle(secKey) {
         var el = document.querySelector('.kn-sec[data-sec="' + secKey + '"]');
-        if (isPhone()) { st.phoneOpen = el && el.classList.contains('open') ? '' : secKey; render(); return; }
+        // 31.12 (יורם): לחיצה שנייה סוגרת גם את הקבוצה של המסך הפתוח
+        if (isPhone()) {
+            var was = !!(el && el.classList.contains('open'));
+            st.phoneOpen = was ? '' : secKey;
+            st.phoneShut = was;
+            render(); return;
+        }
         var isOpen = el ? el.classList.contains('open') : !!st.open[secKey];
         st.open[secKey] = !isOpen; st.closed[secKey] = isOpen;
         render();
@@ -657,6 +663,13 @@
     function itemName(b) {
         var own = (b.getAttribute('data-name') || '').trim();
         if (own) return own;
+        // 31.12 (יורם): שורה בחלונות המלאי. השם נמצא בתיבה עצמה, ולכן האישור הראה רק ✕
+        var ln = b.closest('#klilInvDialog .ln');
+        if (ln) {
+            var pf = ln.querySelector('.f-prof'), len = ln.querySelector('.f-len');
+            var nm = pf && pf.value.replace(/\s+/g, ' ').trim();
+            return nm ? (nm.length > 100 ? nm.slice(0, 97) + '...' : nm) + (len && len.value ? ', ' + len.value + ' מ׳' : '') : 'שורה בלי פרופיל';
+        }
         var row = b.closest('tr, .item-row, .cart-item, .mgr-item, .mgr-list-item, li, .card, [data-id]');
         var txt = '';
         if (row) {

@@ -694,6 +694,18 @@
     }
 
     // ---------- תצוגה ----------
+    var Q_NARROW = '@media (max-width:1240px){' + [
+        '{display:block}|', ' tbody{display:block}', ' thead{display:none}',
+        ' tbody tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin:0 0 8px}',
+        ' tbody td{display:block;border:0!important;padding:0!important;grid-column:span 3;min-width:0;order:3}',
+        ' tbody td[data-l]::before{content:attr(data-l) ": ";color:#475569;font-size:0.8rem}',
+        ' tbody td[data-l]:empty{display:none}',
+        ' tbody td.w{grid-column:1 / -1;order:1}', ' tbody td.b{grid-column:span 2;order:2}',
+        ' tbody td.w::before,#mgrTabQuotes table.q-lines tbody td.b::before{content:attr(data-l)!important;display:block;margin-bottom:3px}',
+        ' tbody td:first-child{grid-column:1 / 6;grid-row:1;align-self:center;order:0}', ' tbody td.x{grid-column:6;grid-row:1;order:0;text-align:left!important}',
+        ' tbody td input:not([type=checkbox]),#mgrTabQuotes table.q-lines tbody td > select{width:100%!important;max-width:none!important;min-width:0!important}',
+        ' tfoot,#mgrTabQuotes table.q-lines tfoot tr{display:block}', ' tfoot td{display:inline-block;padding:4px 0 4px 14px!important;border:0!important}', ' tfoot td:empty{display:none}'
+    ].map(function (r) { return '#mgrTabQuotes table.q-lines' + r.replace(/\|$/, ''); }).join('') + '}';
     function injectCss() {
         if (document.getElementById('klilQuotesCss')) return;
         var s = document.createElement('style');
@@ -730,6 +742,8 @@
             '#mgrTabQuotes table.q-lines input[data-kq="color"]{width:136px;max-width:none !important}',
             '#mgrTabQuotes table.q-lines input[type=number]{width:70px !important}',
             '#mgrTabQuotes table.q-lines td > select{width:84px}',
+            // 31.12 (יורם: "אנחנו עושים התאמות לכל המסכים"): במסך צר כל שורה היא כרטיס, בלי גלילה הצידה
+            Q_NARROW,
             '#mgrTabQuotes .tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-top:12px}',
             '#mgrTabQuotes .tot-box{display:flex;justify-content:space-between;gap:16px;width:240px;max-width:100%;box-sizing:border-box;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px}',
             '#mgrTabQuotes .tot-box .l{font-size:0.85rem;color:#475569}',
@@ -908,19 +922,19 @@
         q.items.forEach(function (it, i) {
             var pLabel = it.itemId ? (it.itemId + ' - ' + (it.desc || '')) : '';
             var cs = colorSub(it.color), noPrice = it.itemId && !(num(it.unitPrice) > 0);
-            h += '<tr><td class="q-t" data-k="q-cat">' + esc(it.cat || '') + '</td>' +
-                '<td><input class="klil-listfield" data-kq="prof" value="' + esc(pLabel) + '" placeholder="חפש מק״ט, מספר או שם" autocomplete="off"' +
+            h += '<tr><td class="q-t" data-k="q-cat" data-l="מק״ט">' + esc(it.cat || '') + '</td>' +
+                '<td class="w" data-l="פרופיל"><input class="klil-listfield" data-kq="prof" value="' + esc(pLabel) + '" placeholder="חפש מק״ט, מספר או שם" autocomplete="off"' +
                 ' onfocus="KlilQuotes.cShow(this,\'prof\',' + i + ')" oninput="KlilQuotes.cInput(this,\'prof\',' + i + ')"' +
                 ' onkeydown="KlilQuotes.cKey(event,this,\'prof\',' + i + ')" onblur="KlilQuotes.cBlur(this,\'prof\',' + i + ')"' + dis + '></td>' +
-                '<td>' + colorInput(it.color, q.default_color ? 'כמו ברירת המחדל' : 'בחר או הקלד צבע', 'color', i, dis, true) + '</td>' +
-                '<td>' + lengthSelect(it, i, dis) + '</td>' +
-                '<td><input type="number" min="0" step="1" value="' + esc(it.qty) + '" onchange="KlilQuotes.line(' + i + ',\'qty\',this.value)"' + dis + '></td>' +
-                '<td class="q-t" data-k="q-kg">' + fmt(it.weight, 2) + ' ק״ג</td>' +
-                '<td><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '></td>' +
-                '<td class="q-t" data-k="q-unit">' + (it.itemId ? esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' ידני' : '') : '') + '</td>' +
-                '<td class="q-t" data-k="q-code">' + (cs.text && !cs.hit ? '<span style="color:#b45309">צבע לא ברשימה</span>' : (it.itemId ? esc(it._code || '') : '')) + '</td>' +
-                '<td class="q-t" data-k="q-total">' + (!it.itemId ? '' : noPrice ? '<span style="color:#b91c1c">אין מחיר</span>' : money(it._line)) + '</td>' +
-                '<td>' + (lock ? '' : '<button class="q-btn del" onclick="KlilQuotes.delLine(' + i + ')" title="מחק שורה">✕</button>') + '</td></tr>';
+                '<td class="w" data-l="צבע">' + colorInput(it.color, q.default_color ? 'כמו ברירת המחדל' : 'בחר או הקלד צבע', 'color', i, dis, true) + '</td>' +
+                '<td class="b" data-l="אורך">' + lengthSelect(it, i, dis) + '</td>' +
+                '<td class="b" data-l="מוטות"><input type="number" min="0" step="1" value="' + esc(it.qty) + '" onchange="KlilQuotes.line(' + i + ',\'qty\',this.value)"' + dis + '></td>' +
+                '<td class="q-t" data-k="q-kg" data-l="משקל">' + fmt(it.weight, 2) + ' ק״ג</td>' +
+                '<td class="b" data-l="מחיר"><input type="number" min="0" step="0.1" value="' + esc(num(it.customUnitPrice) > 0 ? it.customUnitPrice : '') + '" placeholder="' + esc(fmt(it.unitPrice, 2)) + '" title="ריק = לפי מחירון הלקוח" onchange="KlilQuotes.line(' + i + ',\'customUnitPrice\',this.value)"' + dis + '></td>' +
+                '<td class="q-t" data-k="q-unit" data-l="יחידה">' + (it.itemId ? esc(it._unitLabel || '') + (num(it.customUnitPrice) > 0 ? ' ידני' : '') : '') + '</td>' +
+                '<td class="q-t" data-k="q-code" data-l="קוד">' + (cs.text && !cs.hit ? '<span style="color:#b45309">צבע לא ברשימה</span>' : (it.itemId ? esc(it._code || '') : '')) + '</td>' +
+                '<td class="q-t" data-k="q-total" data-l="סה״כ">' + (!it.itemId ? '' : noPrice ? '<span style="color:#b91c1c">אין מחיר</span>' : money(it._line)) + '</td>' +
+                '<td class="x">' + (lock ? '' : '<button class="q-btn del" onclick="KlilQuotes.delLine(' + i + ')" title="מחק שורה" data-name="' + esc(it.itemId ? [it.cat, it.desc].filter(Boolean).join(' ') + ', ' + fmt(num(it.length) || 6) + ' מ׳' : 'שורה בלי פרופיל') + '">✕</button>') + '</td></tr>';
         });
         h += '</tbody><tfoot><tr><td colspan="4" style="text-align:left">סה״כ</td><td>' + fmt(q.total_units, 0) + ' מוטות</td><td>' + fmt(q.total_weight, 2) + ' ק״ג</td><td></td><td></td><td></td><td></td><td></td></tr></tfoot></table>' +
             (lock ? '' : '<button class="q-btn" style="margin-top:8px" onclick="KlilQuotes.addLine()">➕ שורה</button>');
