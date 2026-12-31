@@ -3591,13 +3591,6 @@ if(t){document.documentElement.classList.add('kcp-boot');setTimeout(function(){d
         if (stamp) { el.textContent = 'גרסת מערכת: ' + stamp; return; }
         // גיבוי: תאריך הקובץ כפי שהשרת מדווח
         try { var lm = new Date(document.lastModified); if (Date.now() - lm.getTime() > 60000) show(lm); } catch (e) {}
-        // מקור מדויק: מועד הקומיט האחרון
-        try {
-            fetch('https://api.github.com/repos/adihazot-bot/adihazut.github.io/commits?per_page=1', { cache: 'no-store' })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (j) { if (j && j[0] && j[0].commit) show(new Date(j[0].commit.committer.date)); })
-                .catch(function () {});
-        } catch (e) {}
     })();
     </script>
     <button type="button" class="btn-catalog-welcome" style="display: none;" onclick="openCatalogModal()">📘 הפקת קטלוג פרופילים (PDF)</button>
@@ -4704,7 +4697,7 @@ function downloadExcelFileOnly() {
     document.getElementById('btnShareWhatsApp').style.display = 'flex';
 }
 
-const BASE_ORDER_URL = 'https://adihazot-bot.github.io/adihazut.github.io/';
+const BASE_ORDER_URL = 'https://system-core-il.github.io/';
 
 function toB64Url(str) {
     const uint8 = new TextEncoder().encode(str);
@@ -5398,7 +5391,7 @@ document.addEventListener('focusin', function (ev) {
 });
 </script>
 <script src="klil-colors.js?v=20261230_cl1" defer></script>
-<script src="klil-app-core.js?v=20261231_nl1_cl3_c1" defer></script>
+<script src="klil-app-core.js?v=20261231_nl1_cl3_c1a" defer></script>
     <script src="klil-keep-scroll.js?v=20261221_ks1" defer></script>
 <script src="klil-score-logo.js?v=20261220_lg1" defer></script>
 <script src="klil-nopass.js?v=20261230_np2" defer></script>

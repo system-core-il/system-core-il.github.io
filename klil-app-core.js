@@ -2537,7 +2537,7 @@ function setSuppliedPeriod(p) { activeSuppliedPeriod = p || ''; renderAdminOrder
 let activeSupplierStatusFilter = 'open'; // שלב ב' 14.12.2026: ברירת מחדל - הזמנות שלא סופקו במלואן
 let activeSupplierCustomerFilter = 'all';
 
-const SITE_PUBLIC_URL = 'https://adihazot-bot.github.io/adihazut.github.io/';
+const SITE_PUBLIC_URL = 'https://system-core-il.github.io/';
 window.SITE_PUBLIC_URL = SITE_PUBLIC_URL;
 
 function copyCustomerPortalUrl() {
@@ -4185,7 +4185,7 @@ window.saveBasePriceTemplateFromModal = function() {
 };
 
 window.copyCloudPriceControlUrl = function() {
-    const url = 'https://adihazot-bot.github.io/adihazut.github.io/prices.html';
+    const url = 'https://system-core-il.github.io/prices.html';
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         navigator.clipboard.writeText(url).then(() => {
             showToast('📋 הקישור הישיר לבקרת המחירים בענן הועתק! פתח אותו מהטלפון.', 'success');
@@ -9866,7 +9866,7 @@ function injectAdminTabsForCustomersAndOrders() {
                 <button type="button" id="supplierHeaderPendingAdminBtn" onclick="switchMgrTab('admins');" style="display:none; background:#e0f2fe; color:#002060; border:1.5px solid #EC8F56; padding:4px 11px; border-radius:16px; font-weight:bold; font-size:0.8rem; cursor:pointer;"></button>
             </div>
             <div style="display:flex; gap:7px; align-items:center; flex-wrap:wrap;">
-                <button type="button" onclick="copyCustomerPortalUrl()" title="העתק קישור מערכת ההזמנות לשליחה ללקוחות: https://adihazot-bot.github.io/adihazut.github.io/" style="background:rgba(224,242,254,0.14); color:#e0f2fe; border:1px solid rgba(125,211,252,0.42); padding:6px 11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.81rem;">🔗 קישור ללקוחות</button>
+                <button type="button" onclick="copyCustomerPortalUrl()" title="העתק קישור מערכת ההזמנות לשליחה ללקוחות: https://system-core-il.github.io/" style="background:rgba(224,242,254,0.14); color:#e0f2fe; border:1px solid rgba(125,211,252,0.42); padding:6px 11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.81rem;">🔗 קישור ללקוחות</button>
                 <button type="button" id="headerQuickBtnPrices" class="mgr-header-quick-btn" onclick="switchMgrTab('prices')" title="בקרת מחירים, קישור לקובץ המחירים ועדכון אחוזים גורף">💰 בקרת מחירים</button>
                 <button type="button" id="btnHeaderCloudSyncNow" onclick="triggerManualCloudSync()" title="סנכרן מיד את כל הלקוחות, המשתמשים, ההזמנות והפרופילים מול הענן (klil-storage.js)" style="background:rgba(224,242,254,0.14); color:#e0f2fe; border:1px solid rgba(125,211,252,0.42); padding:6px 11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.81rem;">☁️ סנכרן ענן</button>
                 <button type="button" id="btnHeaderToggleAuditDock" onclick="toggleGlobalAdminAuditDockVisibility()" title="הצג או הסתר את שורת הלוג התחתונה" style="background:rgba(224,242,254,0.14); color:#e0f2fe; border:1px solid rgba(125,211,252,0.42); padding:6px 11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.81rem;">📜 הצג שורת לוג</button>
@@ -10117,7 +10117,7 @@ function injectAdminTabsForCustomersAndOrders() {
             <div style="margin-top:12px; background:#f8fafc; border:1px dashed #94a3b8; border-radius:9px; padding:9px 12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div style="font-size:0.84rem; color:#1e293b;">
                     📱 <b>קישור ישיר לטלפון (לשליטה מהירה בלי להיכנס לכל האתר):</b>
-                    <a href="prices.html" target="_blank" style="color:#0284c7; font-weight:bold; direction:ltr; unicode-bidi:embed; margin-right:6px;">https://adihazot-bot.github.io/adihazut.github.io/prices.html</a>
+                    <a href="prices.html" target="_blank" style="color:#0284c7; font-weight:bold; direction:ltr; unicode-bidi:embed; margin-right:6px;">https://system-core-il.github.io/prices.html</a>
                 </div>
                 <button type="button" onclick="copyCloudPriceControlUrl()" style="background:#0284c7; color:#fff; border:none; padding:6px 12px; border-radius:7px; font-weight:bold; font-size:0.8rem; cursor:pointer;">📋 העתק קישור ישיר לטלפון</button>
             </div>
