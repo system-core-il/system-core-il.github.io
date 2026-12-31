@@ -929,14 +929,14 @@
 
     // ---------- יציאה ללקוח (דרך מסך הרכש: מכבד שמירות, מאפשר חלקי, לא מנפק פעמיים) ----------
     function openShipPicker() {
-        var orders = getOrders().filter(function (o) { return o && o.orderNumber && Array.isArray(o.items) && o.items.length && !o.deletedAt && String(o.status || '') !== 'סופק'; })
+        var orders = getOrders().filter(function (o) { return o && o.orderNumber && Array.isArray(o.items) && o.items.length && !o.deletedAt && ['בטיפול', 'נשלח לצבע', 'מוכן לאספקה'].indexOf(String(o.status || '')) >= 0; })
             .sort(function (a, b) { return (b.orderSeq || 0) - (a.orderSeq || 0); });
-        if (!orders.length) { toast('אין הזמנות פתוחות ליציאה. כל ההזמנות סופקו.', 'info'); return; }
+        if (!orders.length) { toast('אין הזמנות בטיפול שאפשר להוציא.', 'info'); return; }
         var opts = orders.map(function (o) { return '<option value="' + esc(o.orderNumber) + '">' + esc(o.orderNumber) + ' · ' + esc(o.businessName || '') + ' · ' + esc(o.status || '') + '</option>'; }).join('');
         var d = document.createElement('div');
         d.id = 'klilInvDialog';
         d.innerHTML = '<div class="dlg"><div class="dlg-h"><span>🚚 יציאה ללקוח</span><button type="button" onclick="KlilInventory._close()">✕</button></div>' +
-            '<div class="dlg-b"><div class="help">בחר הזמנה. בחלון הבא מסמנים כמה יוצא מכל שורה (אפשר חלקי). המלאי יורד והשמירות של ההזמנה מנוצלות קודם.</div>' +
+            '<div class="dlg-b"><div class="help">בחר הזמנה. בחלון הבא רואים מה הגיע וכמה יוצא. אם נשאר חומר פתוח בהזמנה, רושמים סיבה.</div>' +
             '<select id="invShipOrder"><option value="">בחר הזמנה...</option>' + opts + '</select></div>' +
             '<div class="dlg-f"><button type="button" class="b ok" onclick="KlilInventory._goShip()">המשך</button><button type="button" class="b no" onclick="KlilInventory._close()">ביטול</button></div></div>';
         d.addEventListener('click', function (e) { if (e.target === d) closeDialog(); });

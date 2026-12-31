@@ -237,8 +237,8 @@
     async function loadOrder(no) {
         if (!no) return;
         // 24.12: שלוש הקריאות יחד ולא אחת אחרי השנייה
-        var all = await Promise.all([rpc('klil_order_purchase', { p_token: token(), p_order: no }), rpc('klil_order_shipments', { p_token: token(), p_order: no }), rpc('klil_order_line_short', { p_token: token(), p_order: no })]);
-        var a = all[0], b = all[1], c = all[2];
+        var all = await Promise.all([rpc('klil_order_purchase', { p_token: token(), p_order: no }), rpc('klil_order_shipments', { p_token: token(), p_order: no }), rpc('klil_order_line_short', { p_token: token(), p_order: no }), rpc('klil_order_arrival', { p_token: token(), p_order: no })]);
+        var a = all[0], b = all[1], c = all[2], g = all[3];
         if (st.ord.no !== no) return;
         if (!a || !a.ok) { st.ord.error = reasonText(a); st.ord.loaded = true; injectOrderPanel(true); return; }
         st.ord.error = '';
@@ -246,6 +246,7 @@
         st.ord.ships = (b && b.ok) ? (b.rows || []) : [];
         st.ord.lines = (c && c.ok) ? (c.lines || []) : [];
         st.ord.manualKg = (c && c.ok && c.actualKg != null) ? num(c.actualKg) : null;
+        st.ord.arr = (g && g.ok) ? g : null; st.ord.arrErr = (g && g.ok) ? '' : reasonText(g);
         st.ord.loaded = true;
         injectOrderPanel(true); fillPaintBack(); renderDlg();
     }
@@ -1267,20 +1268,34 @@
     }
     async function openShip(orderNo) {
         var o = findOrder(orderNo); if (!o) { toast('ההזמנה לא נמצאה', 'error'); return; }
-        var b = await rpc('klil_order_shipments', { p_token: token(), p_order: o.orderNumber });
-        if (!b || !b.ok) { toast('לא הצלחתי לטעון מה כבר יצא בהזמנה הזאת. נסה שוב.', 'error'); return; }
+        var two = await Promise.all([rpc('klil_order_shipments', { p_token: token(), p_order: o.orderNumber }), rpc('klil_order_arrival', { p_token: token(), p_order: o.orderNumber })]);
+        var b = two[0], g = two[1];
+        if (!b || !b.ok || !g || !g.ok) { toast('לא הצלחתי לטעון מה כבר יצא בהזמנה הזאת. נסה שוב.', 'error'); return; }
         st.shipsCache = st.shipsCache || {}; st.shipsCache[o.orderNumber] = b.rows || [];
         if (st.ord.no === o.orderNumber) st.ord.ships = b.rows || [];
         var shipped = shippedPerLine(o.orderNumber);
         var anyLeft = (o.items || []).some(function (it, i) { return num(it.qty) - num(shipped[i]) > 0; });
         if (!anyLeft) { toast('הזמנה ' + o.orderNumber + ' כבר סופקה במלואה. אין מה להוציא.', 'info'); return; }
-        st.dlg = { kind: 'ship', orderNo: o.orderNumber, qty: {}, kg: {}, state: {} };
+        var s = supplyState(g);
+        if (st.ord.no === o.orderNumber) { st.ord.arr = g; injectOrderPanel(true); }
+        if (!s.on) { toast('הזמנה ' + o.orderNumber + ' בסטטוס "' + (g.status || '') + '". קודם מעבירים אותה לטיפול.', 'error'); return; }
+        if (!(num(g.ready) > 0)) { toast('עוד לא הגיע חומר שאפשר להוציא בהזמנה ' + o.orderNumber + '.', 'error'); return; }
+        if (!s.partial && !s.full) { toast('קודם רושמים משקל ולוחצים "מוכן לאספקה" בהזמנה ' + o.orderNumber + '.', 'error'); return; }
+        st.dlg = { kind: 'ship', orderNo: o.orderNumber, qty: {}, kg: {}, state: {}, rdy: {}, reason: '' };
+        (g.lines || []).forEach(function (x) { st.dlg.rdy[x.i] = num(x.ready); });
         (o.items || []).forEach(function (it, i) {
-            st.dlg.state[i] = lineColor(o, it) ? 'painted' : 'raw';
-            st.dlg.qty[i] = Math.max(0, num(it.qty) - num(shipped[i]));
+            var ln = (g.lines || []).filter(function (x) { return x.i === i; })[0];
+            st.dlg.state[i] = lineColor(o, it) && !(ln && ln.noPaint) ? 'painted' : 'raw';
+            st.dlg.qty[i] = Math.min(Math.max(0, num(it.qty) - num(shipped[i])), num(st.dlg.rdy[i]));
         });
         if (!st.availLoaded) loadAvail();
         renderDlg();
+    }
+    // כמה מוטות יישארו פתוחים בהזמנה אחרי היציאה הזאת
+    function shipLeft(d, o) {
+        var sh = shippedPerLine(o.orderNumber), t = 0;
+        (o.items || []).forEach(function (it, i) { t += Math.max(0, num(it.qty) - num(sh[i]) - num(d.qty[i])); });
+        return t;
     }
     async function doShip() {
         var d = st.dlg; if (!d || st.busy) return;
@@ -1292,8 +1307,9 @@
             lines.push({ i: i, qty: q, weightKg: num(d.kg[i]) > 0 ? num(d.kg[i]) : null, color: d.state[i] === 'raw' ? '' : lineColor(o, it) });
         });
         if (!lines.length) { toast('לא סומנו מוטות ליציאה', 'error'); return; }
+        if (shipLeft(d, o) > 0 && String(d.reason || '').trim().length < 3) { toast('אספקה חלקית: חובה לרשום סיבה', 'error'); return; }
         st.busy = true; renderDlg();
-        var r = await rpc('klil_order_ship', { p_token: token(), p_order: d.orderNo, p_lines: lines });
+        var r = await rpc('klil_order_ship', { p_token: token(), p_order: d.orderNo, p_lines: lines, p_reason: shipLeft(d, o) > 0 ? String(d.reason).trim() : null });
         st.busy = false;
         if (!r || !r.ok) { toast('היציאה לא נרשמה: ' + reasonText(r), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg();
@@ -1997,6 +2013,7 @@
             P + ' h4{margin:10px 0 6px;color:#002060}',
             '#klilPurDlg .box{position:relative}#klilPurDlg .req-bad{outline:3px solid #dc2626;outline-offset:1px;background:#fef2f2}#klilPurDlg .po-save-bar{position:sticky;bottom:-16px;background:#f8fafc;border-top:1px solid #cbd5e1;margin:10px -16px -16px;padding:4px 16px 10px;z-index:2}#klilPurDlg .dlg-x{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:18px;line-height:1;cursor:pointer;z-index:2}#klilPurDlg .dlg-x:hover{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}#klilPurDlg .box > h3{padding-left:44px}',
             '#klilPurDlg .klil-po-lines td input{box-sizing:border-box;max-width:100%}@media (max-width:899px){#klilPurDlg .klil-po-lines{min-width:860px}}',
+            '@media (max-width:899px){#klilPurDlg table.klil-cards thead{display:none}#klilPurDlg table.klil-cards,#klilPurDlg table.klil-cards tbody{display:block;width:100%;min-width:0;background:none}#klilPurDlg table.klil-cards tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff}#klilPurDlg table.klil-cards td{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;padding:3px 0;min-width:0}#klilPurDlg table.klil-cards td:first-child,#klilPurDlg table.klil-cards td.w2{grid-column:1/-1}#klilPurDlg table.klil-cards td:first-child{display:block}#klilPurDlg table.klil-cards td[data-l]::before{content:attr(data-l);color:#64748b;font-size:0.8rem;font-weight:400}}',
             '#klilPurDlg .po-tots{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin:8px 0}',
             '#klilPurDlg .po-tots .tot-box{display:flex;justify-content:space-between;gap:12px;width:250px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px;background:#fff}',
             '#klilPurDlg .po-tots .tot-box.grand{background:#002060;color:#fff;border-color:#002060}',
@@ -2533,6 +2550,68 @@
         if (window.KlilSticky && window.KlilSticky.refresh) window.KlilSticky.refresh();
     }
 
+    // ---------- מוכן לאספקה ואספקה חלקית (יורם 31.12.2026) ----------
+    // כולה בצבע: עוברת לבד כשהכול חוזר. יש שורה בלי צבע: ביד, עם משקל, נעול עד שהכול מגיע. חסר משהו: אספקה חלקית עם סיבה
+    var SUPPLY_ST = ['בטיפול', 'נשלח לצבע', 'מוכן לאספקה'];
+    function supplyState(a) {
+        var on = !!a && SUPPLY_ST.indexOf(a.status) >= 0, done = on && !(num(a.missing) > 0), rd = on && a.status === 'מוכן לאספקה';
+        return {
+            on: on,
+            partial: on && !done && num(a.ready) > 0,
+            mark: on && !!a.hasNoPaint && !rd, markOpen: on && !!a.complete,
+            full: on && done && num(a.ready) > 0 && (rd || !a.hasNoPaint)
+        };
+    }
+    function supplyHtml(no, o) {
+        var a = o.arr;
+        if (!a) return o.arrErr ? '<h4>מה הגיע להזמנה</h4><div class="warn">לא הצלחתי לבדוק מה הגיע: ' + esc(o.arrErr) + '</div>' : '';
+        var s = supplyState(a); if (!s.on) return '';
+        var h = '<h4>מה הגיע להזמנה</h4>', q = jsq(no), miss = (a.lines || []).filter(function (x) { return num(x.missing) > 0; });
+        h += '<div>' + (miss.length ? 'הגיעו ' + fmt(a.arrived, 0) + ' מתוך ' + fmt(a.qty, 0) + ' מוטות. חסרים ' + fmt(a.missing, 0) + '.' : 'כל ' + fmt(a.qty, 0) + ' המוטות הגיעו.') + '</div>';
+        if (miss.length) h += '<div class="wrap" style="margin-top:6px"><table id="klilMissTbl"><thead><tr><th>פרופיל</th><th>בהזמנה</th><th>הגיע</th><th>במצבעה</th><th>חסר</th></tr></thead><tbody>' +
+            miss.map(function (x) {
+                return '<tr><td><b>' + esc(x.cat || '') + '</b><div class="muted">' + fmt(x.length, 3) + ' מ׳ · ' + esc(x.color || '') + '</div></td><td>' + fmt(x.qty, 0) + '</td><td>' + fmt(x.arrived, 0) + '</td><td>' + fmt(x.atPaint, 0) + '</td><td><b>' + fmt(x.missing, 0) + '</b></td></tr>';
+            }).join('') + '</tbody></table></div>';
+        var btn = '';
+        if (s.mark) btn += '<button id="klilBtnReady" class="u-btn sm go" onclick="KlilPurchase.markReady(\'' + q + '\')"' + (s.markOpen ? '' : ' disabled') + '>מוכן לאספקה</button> ';
+        if (s.partial) btn += '<button id="klilBtnPartial" class="u-btn sm" onclick="KlilPurchase.ship(\'' + q + '\')">אספקה חלקית</button> ';
+        if (s.full) btn += '<button id="klilBtnShip" class="u-btn sm go" onclick="KlilPurchase.ship(\'' + q + '\')">יציאה ללקוח</button> ';
+        if (btn) h += '<div class="u-bar" style="margin-top:8px;gap:6px">' + btn + '</div>';
+        if (s.mark && !s.markOpen) h += '<div class="muted" style="margin-top:4px">"מוכן לאספקה" נעול עד שכל מה שבהזמנה יגיע.</div>';
+        if (!a.hasNoPaint && a.status !== 'מוכן לאספקה' && miss.length) h += '<div class="muted" style="margin-top:4px">ההזמנה תעבור לבד ל"מוכן לאספקה" כשהכול יחזור מהצבע.</div>';
+        return h;
+    }
+    function openMarkReady(no) {
+        var o = findOrder(no); if (!o) { toast('ההזמנה לא נמצאה', 'error'); return; }
+        var a = st.ord.no === o.orderNumber ? st.ord.arr : null;
+        if (!a) return;
+        st.dlg = { kind: 'ready', orderNo: o.orderNumber, kg: '', weighed: !!a.weighed, lines: (a.lines || []).filter(function (x) { return x.noPaint; }) };
+        renderDlg();
+    }
+    function readyHtml() {
+        var d = st.dlg, o = findOrder(d.orderNo), calc = d.lines.reduce(function (t, x) { return t + num(x.weight); }, 0);
+        var h = '<h3>מוכן לאספקה: ' + esc(d.orderNo) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(orderCustomer(o)) + ' · הלקוח יקבל הודעה שההזמנה מוכנה</div>';
+        h += '<div class="wrap"><table><thead><tr><th>פרופיל ללא צבע</th><th>אורך</th><th>מוטות</th><th>' + (d.weighed ? 'משקל' : 'משקל מחושב') + '</th></tr></thead><tbody>' + d.lines.map(function (x) {
+            return '<tr><td><b>' + esc(x.cat || '') + '</b></td><td>' + fmt(x.length, 3) + ' מ׳</td><td>' + fmt(x.qty, 0) + '</td><td>' + fmt(x.weight, 1) + ' ק״ג</td></tr>';
+        }).join('') + '</tbody></table></div>';
+        if (d.weighed) h += '<div style="margin-top:10px">המשקל בפועל כבר נרשם: <b>' + fmt(calc, 1) + ' ק״ג</b></div>';
+        else h += '<div style="margin-top:10px"><label><b>משקל בפועל של השורות האלה (חובה)</b><br><input id="klilReadyKg" type="number" min="0" step="0.1" style="width:130px;margin-top:4px" value="' + esc(d.kg) + '" placeholder="' + (calc ? fmt(calc, 1) : '') + '" oninput="KlilPurchase.readyKg(this.value)"> ק״ג</label>' +
+            '<div class="muted" style="margin-top:4px">המשקל מתחלק בין השורות לפי המשקל המחושב, והחיוב לפיו.</div></div>';
+        return h + busyBtns('מוכן לאספקה', 'doReady', 'go');
+    }
+    async function doReady() {
+        var d = st.dlg; if (!d || st.busy) return;
+        var kg = num(d.kg), no = d.orderNo;
+        if (!d.weighed && !(kg > 0)) { toast('חובה לרשום את המשקל בפועל', 'error'); return; }
+        st.busy = true; renderDlg();
+        var r = await rpc('klil_order_mark_ready', { p_token: token(), p_order: no, p_kg: d.weighed ? null : kg });
+        st.busy = false;
+        if (!r || !r.ok) { toast('ההזמנה לא סומנה: ' + reasonText(r), 'error'); renderDlg(); return; }
+        st.dlg = null; renderDlg();
+        toast('הזמנה ' + no + ' מוכנה לאספקה', 'success');
+        afterWeights(no);
+    }
+
     // ---------- בחלון ההזמנה ----------
     function orderPanelHtml(no) {
         var o = st.ord;
@@ -2542,9 +2621,10 @@
             '<button class="u-btn sm" onclick="KlilPurchase.newPo(\'' + jsq(no) + '\')">🛒 הזמנת רכש מקומית</button> ' +
             '<button class="u-btn sm" onclick="KlilPurchase.reserve(\'' + jsq(no) + '\')">📌 שמירת מלאי</button> ' +
             '<button class="u-btn sm" onclick="KlilPurchase.weights(\'' + jsq(no) + '\')">⚖️ משקל כולל בפועל</button> ' +
-            '<button class="u-btn sm org" onclick="KlilPurchase.ship(\'' + jsq(no) + '\')">🚚 יציאה ללקוח</button></span></div>';
+            '</span></div>';
         if (o.error) return h + '<div class="warn">' + esc(o.error) + '</div></div>';
         if (!o.loaded) return h + '<div class="muted">טוען…</div></div>';
+        h += supplyHtml(no, o);
         var active = o.res.filter(function (r) { return r.status === 'פעיל'; });
         h += '<h4>שמירות (' + active.length + ' פעילות)</h4>' + resTable(o.res, false);
         h += '<h4>הזמנות רכש להזמנה</h4>';
@@ -2556,10 +2636,10 @@
             }).join('') + '</tbody></table></div>';
         h += '<h4>יציאות ללקוח</h4>';
         if (!o.ships.length) h += '<div class="empty">עוד לא יצא כלום</div>';
-        else h += '<div class="wrap"><table><thead><tr><th>יציאה</th><th>תאריך</th><th>מוטות</th><th>ק״ג</th><th>ע״י</th><th>סטטוס</th></tr></thead><tbody>' +
+        else h += '<div class="wrap"><table><thead><tr><th>יציאה</th><th>תאריך</th><th>מוטות</th><th>ק״ג</th><th>ע״י</th><th>סטטוס</th><th>סיבה לאספקה חלקית</th></tr></thead><tbody>' +
             o.ships.map(function (s) {
                 return '<tr><td class="num">' + esc(s.shipment_number) + '</td><td>' + esc(dShort(s.shipped_at || s.created_at)) + '</td><td>' + fmt(s.total_units, 0) + '</td>' +
-                    '<td>' + (s.total_weight != null ? fmt(s.total_weight, 1) : '—') + '</td><td>' + esc(s.shipped_by || '') + '</td><td>' + badge(s.status || 'יצא') + '</td></tr>';
+                    '<td>' + (s.total_weight != null ? fmt(s.total_weight, 1) : '—') + '</td><td>' + esc(s.shipped_by || '') + '</td><td>' + badge(s.status || 'יצא') + '</td><td>' + esc(s.notes || '—') + '</td></tr>';
             }).join('') + '</tbody></table></div>';
         h += '<div class="muted" style="margin-top:6px">יציאה ללקוח היא רישום פנימי של הוצאת מלאי, לא תעודת משלוח רשמית.</div>';
         return h + '</div>';
@@ -2742,7 +2822,7 @@
         }
         var k = st.dlg.kind;
         if (k === 'po') autoRate();
-        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : k === 'pi' ? piHtml() : k === 'send' ? sendHtml() : shipHtml();
+        var inner = k === 'supplier' ? supplierHtml() : k === 'po' ? poHtml() : k === 'recv' ? recvHtml() : k === 'reserve' ? reserveHtml() : k === 'gaps' ? gapsHtml() : k === 'ready' ? readyHtml() : k === 'reduce' ? reduceHtml() : k === 'weights' ? weightsHtml() : k === 'short' ? shortHtml() : k === 'pi' ? piHtml() : k === 'send' ? sendHtml() : shipHtml();
         // 21.12 (יורם: "החלון קופץ"): לא לצייר מחדש כשאין שינוי, ולשמור את מקום הגלילה בחלון
         // 21.12 (יורם): X לסגירה בראש כל חלון של רכש
         var html = '<div class="box klil-pur"><button type="button" class="dlg-x" title="סגור" aria-label="סגור" onclick="KlilPurchase.close()">✕</button>' + inner + '</div>';
@@ -3042,35 +3122,37 @@
     function shipHtml() {
         var d = st.dlg, o = findOrder(d.orderNo);
         if (!o) return '<div class="warn">ההזמנה לא נמצאה</div>';
-        var shipped = shippedPerLine(o.orderNumber), tu = 0, doneLines = 0;
-        var h = '<h3>🚚 יציאה ללקוח: ' + esc(o.orderNumber) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(orderCustomer(o)) +
-            ' · אפשר להוציא רק חלק. המלאי יורד עכשיו, והשמירות של ההזמנה מנוצלות קודם.</div>';
+        var shipped = shippedPerLine(o.orderNumber), tu = 0, doneLines = 0, open = shipLeft(d, o);
+        var h = '<h3>' + (open > 0 ? 'אספקה חלקית: ' : 'יציאה ללקוח: ') + esc(o.orderNumber) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(orderCustomer(o)) +
+            ' · המלאי יורד עכשיו' + (open > 0 ? '. מה שלא יוצא נשאר פתוח בהזמנה' : '') + '.</div>';
         if (!st.availLoaded) h += '<div class="muted">טוען מלאי…</div>';
-        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>אורך</th><th>ממלאי</th><th>בהזמנה</th><th>כבר יצא</th><th>זמין להזמנה</th><th>יוצא עכשיו</th><th>משקל (לא חובה)</th></tr></thead><tbody>';
+        h += '<div class="wrap"><table class="klil-cards"><thead><tr><th>פרופיל</th><th>אורך</th><th>ממלאי</th><th>בהזמנה</th><th>כבר יצא</th><th>זמין להזמנה</th><th>יוצא עכשיו</th><th>משקל (לא חובה)</th></tr></thead><tbody>';
         (o.items || []).forEach(function (it, i) {
             var stt = d.state[i], c = stt === 'raw' ? '' : lineColor(o, it), len = num(it.length) || 6;
             var a = availRow(it.itemId, len, stt, c);
-            var can = (a ? num(a.available) : 0) + ownReserved(o.orderNumber, it.itemId, len, stt, c);
+            var can = d.rdy && stt === (lineColor(o, it) ? 'painted' : 'raw') ? num(d.rdy[i]) : (a ? num(a.available) : 0) + ownReserved(o.orderNumber, it.itemId, len, stt, c);
             var left = Math.max(0, num(it.qty) - num(shipped[i])), q = num(d.qty[i]);
             if (left <= 0) { doneLines++; return; }
             tu += q;
             var theo = num(it.qty) ? num(it.weight) * q / num(it.qty) : 0;
-            h += '<tr><td><b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.desc || '') + '</div></td><td>' + fmt(len, 1) + ' מ׳</td>' +
-                '<td>' + stateSelect(i, o, it, stt) + '</td><td>' + fmt(it.qty, 0) + '</td><td>' + fmt(shipped[i] || 0, 0) + '</td>' +
-                '<td class="' + (can >= q ? 'free' : 'neg') + '">' + fmt(can, 0) + '</td>' +
-                '<td>' + (left > 0 ? '<input type="number" min="0" max="' + left + '" step="1" style="width:80px" value="' + esc(q) + '" onchange="KlilPurchase.dlgQty(' + i + ',this.value)">' : '✓') + '</td>' +
-                '<td>' + (left > 0 ? '<input type="number" min="0" step="0.1" style="width:90px" value="' + esc(d.kg[i] || '') + '" placeholder="' + (theo ? fmt(theo, 1) : '') + '" onchange="KlilPurchase.dlgKg(' + i + ',this.value)"> ק״ג' : '') + '</td></tr>';
+            h += '<tr><td><b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.desc || '') + '</div></td><td data-l="אורך">' + fmt(len, 3) + ' מ׳</td>' +
+                '<td class="w2" data-l="ממלאי">' + stateSelect(i, o, it, stt) + '</td><td data-l="בהזמנה">' + fmt(it.qty, 0) + '</td><td data-l="כבר יצא">' + fmt(shipped[i] || 0, 0) + '</td>' +
+                '<td data-l="זמין להזמנה" class="' + (can >= q ? 'free' : 'neg') + '">' + fmt(can, 0) + '</td>' +
+                '<td class="w2" data-l="יוצא עכשיו">' + (left > 0 ? '<input type="number" min="0" max="' + left + '" step="1" style="width:80px" value="' + esc(q) + '" onchange="KlilPurchase.dlgQty(' + i + ',this.value)">' : '✓') + '</td>' +
+                '<td class="w2" data-l="משקל (לא חובה)">' + (left > 0 ? '<span style="white-space:nowrap"><input type="number" min="0" step="0.1" style="width:80px" value="' + esc(d.kg[i] || '') + '" placeholder="' + (theo ? fmt(theo, 1) : '') + '" onchange="KlilPurchase.dlgKg(' + i + ',this.value)"> ק״ג</span>' : '') + '</td></tr>';
         });
         h += '</tbody></table></div>';
         if (doneLines) h += '<div class="muted" style="margin-top:6px">' + doneLines + ' שורות כבר יצאו במלואן ולא מוצגות.</div>';
         var short = (o.items || []).some(function (it, i) {
             if (num(it.qty) - num(shipped[i]) <= 0) return false;
             var stt = d.state[i], c = stt === 'raw' ? '' : lineColor(o, it), len = num(it.length) || 6, a = availRow(it.itemId, len, stt, c);
+            if (d.rdy && stt === (lineColor(o, it) ? 'painted' : 'raw')) return num(d.qty[i]) > num(d.rdy[i]);
             return num(d.qty[i]) > (a ? num(a.available) : 0) + ownReserved(o.orderNumber, it.itemId, len, stt, c);
         });
         if (short) h += '<div class="warn">בחלק מהשורות אין מספיק מלאי. השרת לא ירשום יציאה שאין לה מלאי.</div>';
-        h += '<div class="muted" style="margin-top:6px"><b>' + fmt(tu, 0) + '</b> מוטות · רישום פנימי, לא תעודת משלוח רשמית</div>';
-        return h + busyBtns('✅ רשום יציאה', 'doShip', 'org');
+        h += '<div class="muted" style="margin-top:6px"><b>' + fmt(tu, 0) + '</b> מוטות יוצאים' + (open > 0 ? ', <b>' + fmt(open, 0) + '</b> נשארים פתוחים' : '') + ' · רישום פנימי, לא תעודת משלוח רשמית</div>';
+        if (open > 0) h += '<div style="margin-top:10px"><label><b>סיבה לאספקה חלקית (חובה)</b><textarea id="klilShipReason" rows="2" maxlength="300" style="width:100%;box-sizing:border-box;margin-top:4px" oninput="KlilPurchase.shipReason(this.value)">' + esc(d.reason || '') + '</textarea></label></div>';
+        return h + busyBtns(open > 0 ? 'רשום אספקה חלקית' : 'רשום יציאה', 'doShip', 'go');
     }
 
     // ---------- API ----------
@@ -3401,6 +3483,7 @@
         toast(d.no + ': ה-PI אושר, ההזמנה ב"PI תקין".', 'success'); st.dlg = null; renderDlg(); refresh();
     }
     window.KlilPurchase = {
+        markReady: openMarkReady, doReady: doReady, readyKg: function (v) { if (st.dlg) st.dlg.kg = v; }, shipReason: function (v) { if (st.dlg) st.dlg.reason = v; },
         colorSetCardHtml: colorSetCardHtml, setColorSet: setColorSet, loadSupColors: loadSupColors,
         // 23.12 (יורם): הסוכן. קריאה בלבד, ופתיחת טיוטה חדשה של הזמנת רכש. שום דבר לא נשמר עד שהמנהל שומר.
         // 23.12 עדכון חי: לא באמצע עריכה. כשחלון פתוח מחכים שייסגר

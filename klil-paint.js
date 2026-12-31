@@ -94,7 +94,7 @@
     function orderClosed(o) { var s = String((o && o.status) || '').trim(); return s === 'סופק' || s === 'בוטל' || s === 'בוטלה'; }
     function leftPerLine(o) {
         var sent = sentPerLine(o.orderNumber), out = {};
-        (o.items || []).forEach(function (it, i) { out[i] = Math.max(0, num(it.qty) - num(sent[i])); });
+        (o.items || []).forEach(function (it, i) { out[i] = noPaint(o, it) ? 0 : Math.max(0, num(it.qty) - num(sent[i])); });
         return out;
     }
     function canPaint(o) {
@@ -122,6 +122,12 @@
     }
 
     // ---------- פעולות ----------
+    // 31.12.2026 (יורם): ללא ציפוי, PT30 ומסרק KGP1312 לא הולכים לצבע. אותו כלל כמו בשרת
+    function noPaint(o, it) {
+        var c = String((it && it.color) || (o && o.defaultColor) || '').trim(), cat = String((it && it.cat) || '').toUpperCase();
+        if (cat === 'PT30' || cat === 'KGPL7999' || cat === 'KGP1312') return true;
+        return /^(|00|A00|MF|raw|מיל פיניש|מילפיניש|ללא|ללא ציפוי.*|ללא צבע|גולמי.*|טבעי)$/i.test(c);
+    }
     function openSend(orderNo) {
         var o = findOrder(orderNo);
         st.dlg = { kind: 'send', orderNo: o ? o.orderNumber : String(orderNo || '').trim(), shop: (st.shops[0] && st.shops[0].code) || '', notes: '', qty: {} };
@@ -143,9 +149,12 @@
         Object.keys(d.qty).forEach(function (k) { var q = num(d.qty[k]); if (q > 0) { if (q > num(leftNow[k])) tooMuch = true; lines.push({ i: Number(k), qty: q }); } });
         if (tooMuch) { toast('בחלק מהשורות מנסים לשלוח יותר ממה שנשאר לשלוח. שורה שכבר נשלחה כולה לא נשלחת שוב.', 'error'); return; }
         if (!lines.length) { toast('לא נבחרו מוטות לשליחה', 'error'); return; }
+        if (d.short && !d.sol) { toast('בוחרים קודם איך החוסר נפתר', 'error'); return; }
         st.busy = true; renderDlg();
-        var r = await rpc('klil_paint_send', { p_token: token(), p_shop: d.shop, p_order: o.orderNumber, p_lines: lines, p_notes: d.notes || '' });
+        var r = await rpc('klil_paint_send', { p_token: token(), p_shop: d.shop, p_order: o.orderNumber, p_lines: lines, p_notes: d.notes || '', p_solution: d.short && d.sol ? d.sol : null });
         st.busy = false;
+        // אין מספיק מלאי: השרת עצר. ממשיכים רק אחרי שבוחרים איך החוסר נפתר
+        if (r && r.reason === 'shortage') { var again = !!d.short; d.short = r.short || []; d.sols = r.solutions || []; d.sol = again ? d.sol : ''; renderDlg(); toast('אין מספיק מלאי. בוחרים איך החוסר נפתר', 'error'); return; }
         if (!r || !r.ok) { toast('השליחה לא נשמרה: ' + reasonText(r), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg();
         toast('נפתחה תעודה ' + r.dispatch_number + '. הכמות עברה במלאי ל"במצבעה".', 'success');
@@ -290,6 +299,7 @@
             P + ' .muted{color:#64748b;font-size:0.8rem}' + P + ' .late{color:#b91c1c;font-weight:bold}',
             P + ' .empty{padding:14px;text-align:center;color:#64748b}' + P + ' .wrap{overflow-x:auto}',
             P + ' .warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:7px 10px;font-size:0.85rem;margin:8px 0}',
+            '@media (max-width:899px){#klilPaintDlg table.klil-cards thead{display:none}#klilPaintDlg table.klil-cards,#klilPaintDlg table.klil-cards tbody{display:block;width:100%;min-width:0;background:none}#klilPaintDlg table.klil-cards tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff}#klilPaintDlg table.klil-cards td{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;padding:3px 0;min-width:0}#klilPaintDlg table.klil-cards td:first-child,#klilPaintDlg table.klil-cards td.w2{grid-column:1/-1}#klilPaintDlg table.klil-cards td:first-child{display:block}#klilPaintDlg table.klil-cards td[data-l]::before{content:attr(data-l);color:#64748b;font-size:0.8rem;font-weight:400}}',
             '#klilPaintDlg{position:fixed;inset:0;z-index:1000005;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px}',
             '#klilPaintDlg .box{background:#f8fafc;border-radius:12px;max-width:820px;width:100%;max-height:90vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}',
             '#klilPaintDlg h3{margin:0 0 10px;color:#002060}',
@@ -311,7 +321,7 @@
                 (showOrder ? '<td>' + esc(d.order_number || '') + '</td><td>' + esc(d.customer_name || '') + '</td>' : '') +
                 '<td>' + esc(dShort(d.sent_at)) + (open ? '<div class="' + (days >= 7 ? 'late' : 'muted') + '">' + days + ' ימים</div>' : '') + '</td>' +
                 '<td>' + fmt(d.total_units, 0) + '<div class="muted">' + fmt(d.total_weight, 1) + ' ק״ג</div></td>' +
-                '<td>' + fmt(d.received_units, 0) + '</td><td><b>' + (d.status === 'בוטל' ? 0 : fmt(atShop(d), 0)) + '</b></td><td>' + badge(d.status) + '</td><td style="white-space:nowrap">' +
+                '<td>' + fmt(d.received_units, 0) + '</td><td><b>' + (d.status === 'בוטל' ? 0 : fmt(atShop(d), 0)) + '</b></td><td>' + badge(d.status) + (d.shortage && d.shortage.solution ? '<div class="muted klil-short">נשלח בחוסר של ' + fmt((d.shortage.lines || []).reduce(function (t, x) { return t + num(x.short); }, 0), 0) + ' מוטות: ' + esc(d.shortage.solution) + '</div>' : '') + '</td><td style="white-space:nowrap">' +
                 (open ? '<button class="p-btn sm go" onclick="KlilPaint.receive(\'' + jsq(d.dispatch_number) + '\')">📥 קליטה</button> ' : '') +
                 '<button class="p-btn sm" onclick="KlilPaint.print(\'' + jsq(d.dispatch_number) + '\')">🖨️</button>' +
                 '' +
@@ -499,23 +509,33 @@
         if (orderClosed(o)) return h + '<div class="warn">ההזמנה ' + esc(o.orderNumber) + ' כבר סופקה. אי אפשר לשלוח אותה למצבעה.</div>' +
             '<div class="p-bar"><button class="p-btn" onclick="KlilPaint.close()">סגור</button></div>';
         var sent = sentPerLine(o.orderNumber), left = leftPerLine(o), tu = 0, tw = 0;
-        if (!canPaint(o)) return h + '<div class="warn">כל השורות בהזמנה ' + esc(o.orderNumber) + ' כבר נשלחו למצבעה. אין מה לשלוח שוב.</div>' +
+        if (!canPaint(o)) return h + '<div class="warn">בהזמנה ' + esc(o.orderNumber) + ' לא נשאר מה לשלוח למצבעה.</div>' +
             '<div class="p-bar"><button class="p-btn" onclick="KlilPaint.close()">סגור</button></div>';
         h += '<div class="muted" style="margin-bottom:6px">לקוח: <b>' + esc(orderCustomer(o)) + '</b> · אפשר לשלוח רק חלק מהשורות או מהכמות</div>';
-        h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>צבע</th><th>אורך</th><th>בהזמנה</th><th>כבר נשלח</th><th>לשלוח עכשיו</th><th>משקל</th></tr></thead><tbody>';
+        h += '<div class="wrap"><table class="klil-cards"><thead><tr><th>פרופיל</th><th>צבע</th><th>אורך</th><th>בהזמנה</th><th>כבר נשלח</th><th>לשלוח עכשיו</th><th>משקל</th></tr></thead><tbody>';
+        var skipped = 0;
         (o.items || []).forEach(function (it, i) {
+            if (noPaint(o, it)) { skipped++; return; }
             var q = num(d.qty[i]), w = num(it.qty) ? num(it.weight) * q / num(it.qty) : 0;
             tu += q; tw += w;
             h += '<tr><td><b>' + esc(it.cat || it.itemId || '') + '</b><div class="muted">' + esc(it.desc || '') + '</div></td>' +
-                '<td><b>' + esc(it.color || o.defaultColor || '') + '</b></td><td>' + fmt(it.length || 6, 1) + ' מ׳</td><td>' + fmt(it.qty, 0) + '</td>' +
-                '<td>' + fmt(sent[i] || 0, 0) + '</td>' +
-                '<td>' + (num(left[i]) > 0 ? '<input type="number" min="0" max="' + num(left[i]) + '" step="1" value="' + esc(q) + '" style="width:80px" onchange="KlilPaint.dlgQty(' + i + ',this.value)">' : '✓ נשלח') + '</td>' +
-                '<td>' + fmt(w, 1) + ' ק״ג</td></tr>';
+                '<td data-l="צבע"><b>' + esc(it.color || o.defaultColor || '') + '</b></td><td data-l="אורך">' + fmt(it.length || 6, 3) + ' מ׳</td><td data-l="בהזמנה">' + fmt(it.qty, 0) + '</td>' +
+                '<td data-l="כבר נשלח">' + fmt(sent[i] || 0, 0) + '</td>' +
+                '<td class="w2" data-l="לשלוח עכשיו">' + (num(left[i]) > 0 ? '<input type="number" min="0" max="' + num(left[i]) + '" step="1" value="' + esc(q) + '" style="width:80px" onchange="KlilPaint.dlgQty(' + i + ',this.value)">' : '✓ נשלח') + '</td>' +
+                '<td class="w2" data-l="משקל">' + fmt(w, 1) + ' ק״ג</td></tr>';
         });
         h += '</tbody></table></div>';
+        if (skipped) h += '<div class="muted" style="margin-top:6px">' + (skipped === 1 ? 'שורה אחת היא בלי צבע ולא נשלחת למצבעה.' : skipped + ' שורות הן בלי צבע ולא נשלחות למצבעה.') + '</div>';
         var over = (o.items || []).some(function (it, i) { return num(d.qty[i]) + num(sent[i]) > num(it.qty); });
         if (over) h += '<div class="warn">בחלק מהשורות מנסים לשלוח יותר ממה שנשאר. זה לא יישמר.</div>';
         h += '<div style="margin:10px 0"><label class="muted">הערה למצבעה</label><textarea rows="2" style="width:100%;box-sizing:border-box" onchange="KlilPaint.dlgSet(\'notes\',this.value)">' + esc(d.notes) + '</textarea></div>';
+        if (d.short && d.short.length) h += '<div id="klilShortBox" style="margin:10px 0"><b>אין מספיק מלאי לשליחה הזאת</b>' +
+            '<div class="wrap" style="margin-top:6px"><table><thead><tr><th>פרופיל</th><th>אורך</th><th>לשליחה</th><th>יש במלאי</th><th>חסר</th></tr></thead><tbody>' + d.short.map(function (x) {
+                return '<tr><td><b>' + esc(x.cat || x.itemId || '') + '</b></td><td>' + fmt(x.length, 3) + ' מ׳</td><td>' + fmt(x.need, 0) + '</td><td>' + fmt(x.have, 0) + '</td><td><b>' + fmt(x.short, 0) + '</b></td></tr>';
+            }).join('') + '</tbody></table></div>' +
+            '<label style="display:block;margin-top:8px"><b>איך החוסר נפתר (חובה)</b><br><select id="klilShortSol" style="margin-top:4px;max-width:100%" onchange="KlilPaint.dlgSet(\'sol\',this.value)"><option value="">בחר מהרשימה</option>' + (d.sols || []).map(function (x) {
+                return '<option value="' + esc(x) + '"' + (x === d.sol ? ' selected' : '') + '>' + esc(x) + '</option>';
+            }).join('') + '</select></label></div>';
         h += '<div class="p-bar"><b>' + fmt(tu, 0) + ' מוטות · ' + fmt(r3(tw), 1) + ' ק״ג</b>' +
             '<button class="p-btn go" onclick="KlilPaint.doSend(false)"' + b + '>💾 שמור תעודה</button>' +
             '<button class="p-btn" onclick="KlilPaint.doSend(true)"' + b + '>🖨️ שמור והדפס</button>' +
@@ -576,7 +596,7 @@
             if (k === 'orderNo') { openSend(v); return; }
             st.dlg[k] = v; renderDlg();
         },
-        dlgQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = Math.max(0, Math.floor(num(v))); renderDlg(); } },
+        dlgQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = Math.max(0, Math.floor(num(v))); if (st.dlg.kind === 'send') { st.dlg.short = null; st.dlg.sol = ''; } renderDlg(); } },
         dlgKg: function (i, v) { if (st.dlg) { st.dlg.kg[i] = num(v); renderDlg(); } },
         forOrder: function (no) { return rowsFor(no); },
         _overInfo: overInfo,
