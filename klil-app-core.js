@@ -11210,6 +11210,22 @@ function custFormDirty() {
 // לפני שהרשימה הגיעה מהשרת אין בדפדפן סיסמאות, ולכן עד אז לא מתריעים
 // 30.12 (יורם): מספר של חברה: רק ח"פ. כל מספר אחר: ע"מ / ת"ז. לפי המספר עצמו: 9 ספרות שמתחילות ב-5 = תאגיד רשום.
 // מספר עוסק של אדם זהה לתעודת הזהות שלו, אז אי אפשר להבדיל ביניהם. בלי מספר: "מספר מזהה"
+// 31.12: "פרטים חסרים להשלמה" לפי מה שבאמת ריק בכרטיס. מהרשימה שנרשמה בכרטיס נשאר רק מה שעדיין ריק,
+// כך שמייל, טלפון או כתובת שהוקלדו לא מוצגים יותר כחסרים. לא מוסיפים חוסרים לכרטיס שלא היו לו
+function klilCustMissingNow(c) {
+    if (!c || !Array.isArray(c.missingFields)) return [];
+    const has = v => String(v == null ? '' : v).trim() !== '';
+    return c.missingFields.filter(x => {
+        const t = String(x || '');
+        if (/^\s*ח\.?\s*פ/.test(t) || /ת\.?\s*ז/.test(t)) return !has(c.companyId);
+        if (/מייל|mail/i.test(t)) return !has(c.email);
+        if (/טלפון|נייד/.test(t)) return !has(c.phone);
+        if (/כתובת/.test(t)) return !has(c.deliveryLocation);
+        if (/איש\s*קשר/.test(t)) return !has(c.contactName);
+        return true;
+    });
+}
+window.klilCustMissingNow = klilCustMissingNow;
 function klilIdLabel(num) {
     const d = String(num == null ? '' : num).replace(/\D/g, '');
     if (!d) return 'מספר מזהה';
@@ -11355,9 +11371,9 @@ async function saveCustomerFromAdmin() {
                 priceEffectiveDate: (attachBase && !hasAnyDefinedPrice(curPrices)) ? getTodayDisplayDateStr() : customersList[idx].priceEffectiveDate,
                 ...(divList ? { divisions: divList } : {})
             };
-            // 30.12: ח.פ. / ת.ז. שמולא יורד מ"פרטים חסרים להשלמה"
-            if (compId && Array.isArray(customersList[idx].missingFields)) {
-                customersList[idx].missingFields = customersList[idx].missingFields.filter(x => !/^\s*ח\.?פ/.test(String(x)));
+            // 30.12, 31.12: כל פרט שמולא בכרטיס יורד מ"פרטים חסרים להשלמה", לא רק ח.פ. / ת.ז.
+            if (Array.isArray(customersList[idx].missingFields)) {
+                customersList[idx].missingFields = klilCustMissingNow(customersList[idx]);
             }
             savedCust = customersList[idx];
         }
@@ -12032,7 +12048,7 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
                         ${c.accountKey ? `&nbsp;|&nbsp; 🔑 מפתח לקוח: <b>${escapeXml(c.accountKey)}</b>` : ''}
                     </div>
                     ${inactiveInfoHtml}${frozenInfoHtml}${lastOrdHtml}
-                    ${Array.isArray(c.missingFields) && c.missingFields.length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">⚠️ פרטים חסרים להשלמה: <b>${escapeXml(c.missingFields.map(x => /^\s*ח\.?פ/.test(String(x)) ? klilIdLabel('') : x).join(', '))}</b></div>` : ''}
+                    ${klilCustMissingNow(c).length > 0 ? `<div style="font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:2px 8px; margin-top:4px; display:inline-block;">פרטים חסרים להשלמה: <b>${escapeXml(klilCustMissingNow(c).map(x => /^\s*ח\.?פ/.test(String(x)) ? klilIdLabel('') : x).join(', '))}</b></div>` : ''}
                     <!-- 26.12 (יורם: "יש צפה במחירון לקוח, למה אני צריך לראות את זה חשוף?"): המחירון לא מוצג פתוח בכרטיס; רואים אותו ב"צפה במחירון לקוח" -->
                     ${hasAnyDefinedPrice(c.prices) ? '' : `<div style="font-size:0.78rem; color:#002060; font-weight:bold; margin-top:6px;">🏗️ מחירון פרגולות, גדרות ושערים</div><div style="font-size:0.8rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:4px 9px; margin-top:6px; display:inline-block;">⚠️ טרם שויך מחירון ללקוח זה — ניתן לשייך בבקרת מחירים או לצרף מחירון בסיס בעריכת הלקוח</div>`}
                     ${(window.KlilDivisions && KlilDivisions.winCardHtml) ? KlilDivisions.winCardHtml(c) : ''}

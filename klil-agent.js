@@ -392,7 +392,7 @@
         if (formOn(c.id) && formBusy()) return fail(busyForm);
         var id = c.id, miss = c.missingFields;
         c.companyId = n;
-        if (Array.isArray(miss)) c.missingFields = miss.filter(function (x) { return !/^\s*ח\.?פ/.test(String(x)); });
+        if (Array.isArray(miss)) c.missingFields = typeof window.klilCustMissingNow === 'function' ? window.klilCustMissingNow(c) : miss.filter(function (x) { return !/^\s*ח\.?פ/.test(String(x)); });
         try { saveCustomersData(); await window.KlilAuth.flush(); } catch (e) {}
         var back = await pullCustomers(), now = custNow(id);
         if (!back) {
