@@ -9952,6 +9952,7 @@ function injectAdminTabsForCustomersAndOrders() {
   #mgrTabOrders .supplier-mode-btn:first-of-type{border-radius:0 8px 8px 0!important}
   #mgrTabOrders .supplier-mode-btn:last-of-type{border-radius:8px 0 0 8px!important}
   #mgrTabOrders .supplier-mode-btn.active{background:#002060!important;color:#fff!important;border-color:#002060!important}
+  #mgrTabOrders #supSortNewestBtn{border-radius:8px!important;margin:0!important;white-space:nowrap}
 }
 #klilSuppliedPeriodBar{display:flex;align-items:center;gap:10px;direction:rtl;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px}
 #klilSuppliedPeriodBar .kl-sp-label{font-weight:700;color:#15803d;font-size:0.88rem;white-space:nowrap}
@@ -9965,21 +9966,10 @@ function injectAdminTabsForCustomersAndOrders() {
         <div class="supplier-fixed-controls-top">
             <div class="supplier-view-mode-bar">
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                    <span style="font-weight:bold; color:#002060; font-size:0.92rem;">תצוגה:</span>
-                    <button type="button" id="supModeBtnCustomer" class="supplier-mode-btn active" onclick="setSupplierViewMode('by_customer')">🏢 לפי לקוח</button>
-                    <button type="button" id="supModeBtnColor" class="supplier-mode-btn" onclick="setSupplierViewMode('by_color')">🎨 לפי צבע</button>
-                    <button type="button" id="supModeBtnOrderNum" class="supplier-mode-btn" onclick="setSupplierViewMode('by_order_num')">🔢 לפי מס' הזמנה</button>
+                    <button type="button" id="supSortNewestBtn" class="supplier-mode-btn active" onclick="toggleSupplierOrderSort()" title="הפוך את סדר ההזמנות">מהחדש לישן</button>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                     <input type="text" id="adminOrdersSearchInput" placeholder="🔍 חפש מס' הזמנה (KG-...), שם לקוח, צבע או פרויקט..." oninput="renderAdminOrdersRepository()" style="min-width:260px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem;">
-                    <select id="adminOrdersColorFilter" onchange="renderAdminOrdersRepository()" title="סינון לפי צבע" style="padding:8px 10px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem; background:#fff;"><option value="">🎨 כל הצבעים</option></select>
-                    <select id="adminOrdersSortSelect" onchange="renderAdminOrdersRepository()" title="מיון" style="padding:8px 10px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem; background:#fff;">
-                        <option value="">↕️ מיון: לפי התצוגה</option>
-                        <option value="amount_desc">💰 סכום: מהגבוה לנמוך</option>
-                        <option value="amount_asc">💰 סכום: מהנמוך לגבוה</option>
-                        <option value="date_desc">📅 תאריך: מהחדש לישן</option>
-                        <option value="date_asc">📅 תאריך: מהישן לחדש</option>
-                    </select>
                 </div>
             </div>
 
@@ -12044,6 +12034,17 @@ function klilBuildCustRow(c, custOrdersCount, noOrdCut) {
     }
 }
 
+// 31.12 (יורם): "שיהיה רק כפתור... מהחדש לישן והוא ימיין את זה. זה הכל." רשימה אחת של הזמנות, בלי תצוגה לפי לקוח, צבע או מספר.
+// לחיצה הופכת את הסדר. הרשימה נפתחת תמיד מהחדש לישן
+let supplierNewestFirst = true;
+function toggleSupplierOrderSort() {
+    supplierNewestFirst = !supplierNewestFirst;
+    const b = document.getElementById('supSortNewestBtn');
+    if (b) b.textContent = supplierNewestFirst ? 'מהחדש לישן' : 'מהישן לחדש';
+    renderAdminOrdersRepository();
+}
+window.toggleSupplierOrderSort = toggleSupplierOrderSort;
+
 function setSupplierViewMode(mode) {
     supplierViewMode = mode;
     supplierSelectedCustomer = null;
@@ -12123,7 +12124,8 @@ window.klilOrdersDrill = {
         supplierSelectedCustomer = null; supplierSelectedColor = null; supplierSelectedOrderNum = null;
         activeSupplierStatusFilter = 'open'; activeSuppliedPeriod = '';
         const qIn = document.getElementById('adminOrdersSearchInput'); if (qIn) qIn.value = '';
-        const cSel = document.getElementById('adminOrdersColorFilter'); if (cSel) cSel.value = '';
+        supplierNewestFirst = true;
+        const sb = document.getElementById('supSortNewestBtn'); if (sb) sb.textContent = 'מהחדש לישן';
         renderAdminOrdersRepository();
     }
 };
@@ -12679,25 +12681,7 @@ function renderAdminOrdersRepository() {
     const listEl = document.getElementById('adminOrdersListContainer');
     if (!listEl) return;
     const q = (document.getElementById('adminOrdersSearchInput')?.value || '').toLowerCase().trim();
-    const colorSel = document.getElementById('adminOrdersColorFilter');
-    const sortSel = document.getElementById('adminOrdersSortSelect');
-    // 30.12 (יורם): אותו נוסח צבע כמו בכל הרשימות (מספר ואז שם, בלי RAL), ואותו סדר. הטקסט בהזמנות עצמן לא משתנה
-    const KCo = window.KlilColors, colLabel = c => (KCo && KCo.label ? KCo.label(c) : String(c));
-    if (colorSel) {
-        const allColors = new Map();
-        ordersRepository.forEach(o => getOrderColorsList(o).forEach(c => { if (c) { const l = colLabel(c); if (l && !allColors.has(l)) allColors.set(l, KCo && KCo.find ? KCo.find(c) : null); } }));
-        const order = KCo && KCo.all ? KCo.all() : [];
-        const rank = l => { const f = allColors.get(l); const i = f ? order.indexOf(f) : -1; return i < 0 ? 999 : i; };
-        const cur = colorSel.value;
-        colorSel.innerHTML = '<option value="">כל הצבעים</option>' + [...allColors.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'he'))
-            .map(c => `<option value="${escapeXml(c)}">${escapeXml(c)}</option>`).join('');
-        colorSel.value = allColors.has(cur) ? cur : '';
-    }
-    const colorF = colorSel ? colorSel.value : '';
-    const sortF = sortSel ? sortSel.value : '';
-
     const baseFiltered = ordersRepository.filter(o => {
-        if (colorF && !getOrderColorsList(o).map(colLabel).includes(colorF)) return false;
         const meta = getStageMeta(o.status);
         if (activeSupplierStatusFilter === 'open') { if (meta.id === 'סופק') return false; }
         else if (activeSupplierStatusFilter !== 'all' && meta.id !== activeSupplierStatusFilter) return false;
@@ -12713,8 +12697,7 @@ function renderAdminOrdersRepository() {
     if (overdueBox) listEl.appendChild(overdueBox);
     {
         let shown = baseFiltered.length;
-        if (!q && supplierViewMode === 'by_customer' && supplierSelectedCustomer) shown = baseFiltered.filter(o => (o.businessName || 'לא צוין') === supplierSelectedCustomer).length;
-        if (!q && supplierViewMode === 'by_color' && supplierSelectedColor) shown = baseFiltered.filter(o => getOrderColorsList(o).map(String).includes(supplierSelectedColor)).length;
+        if (!q && supplierSelectedCustomer) shown = baseFiltered.filter(o => (o.businessName || 'לא צוין') === supplierSelectedCustomer).length;
         const cnt = document.createElement('div');
         cnt.id = 'klilOrdersShownCount';
         cnt.style.cssText = 'font-size:0.9rem; color:#002060; font-weight:bold; margin-bottom:8px;';
@@ -12728,232 +12711,33 @@ function renderAdminOrdersRepository() {
         return;
     }
 
-    if (sortF || colorF) {
-        const amt = o => {
-            if (o.totalWithVat != null && !isNaN(Number(o.totalWithVat))) return Number(o.totalWithVat);
-            try { return Number(calculateOrderFinancialTotals(o.items || [], getPricingCustomerForActiveOrder(o), o.defaultColor || 'לבן').totalWithVat) || 0; } catch (e) { return 0; }
-        };
-        const seq = o => Number(o.orderSeq) || parseInt(String(o.orderNumber).replace(/\D/g, ''), 10) || 0;
-        const tm = o => { const t = Date.parse(o.createdAt); return isNaN(t) ? seq(o) : t; };
-        const cmp = {
-            amount_desc: (a, b) => amt(b) - amt(a), amount_asc: (a, b) => amt(a) - amt(b),
-            date_desc: (a, b) => tm(b) - tm(a) || seq(b) - seq(a), date_asc: (a, b) => tm(a) - tm(b) || seq(a) - seq(b)
-        }[sortF] || ((a, b) => seq(b) - seq(a));
-        const sorted = [...baseFiltered].sort(cmp);
-        const sortLabel = sortSel && sortF ? sortSel.options[sortSel.selectedIndex].text : '';
-        const hdr = document.createElement('div');
-        hdr.style.cssText = 'font-size:0.95rem; color:#002060; margin-bottom:10px; font-weight:bold;';
-        hdr.textContent = `${q ? '🔍 "' + q + '" · ' : ''}${colorF ? '🎨 ' + colorF + ' · ' : ''}${sortLabel ? sortLabel + ' · ' : ''}${sorted.length} הזמנות`;
-        listEl.appendChild(hdr);
-        sorted.forEach(o => listEl.appendChild(buildSupplierDetailedOrderCardElement(o)));
-        return;
-    }
-
-    if (q) {
+    // 31.12 (יורם): רשימה אחת, מהחדש לישן או הפוך. מכרטיס הלקוח ("היסטוריית הזמנות") נשארת הרשימה של אותו לקוח עם כפתור חזרה
+    const seq = o => Number(o.orderSeq) || parseInt(String(o.orderNumber).replace(/\D/g, ''), 10) || 0;
+    const tm = o => { const t = Date.parse(o.createdAt); return isNaN(t) ? seq(o) : t; };
+    const dir = supplierNewestFirst ? -1 : 1;
+    const byDate = (x, y) => dir * ((tm(x) - tm(y)) || (seq(x) - seq(y)));
+    let list = baseFiltered;
+    if (!q && supplierSelectedCustomer) {
+        list = baseFiltered.filter(o => (o.businessName || 'לא צוין') === supplierSelectedCustomer);
+        const banner = document.createElement('div');
+        banner.className = 'supplier-drilldown-banner';
+        banner.innerHTML = `
+                <div style="font-size:1.05rem;">
+                    מציג את כל ההזמנות של הלקוח: <b>${escapeXml(supplierSelectedCustomer)}</b> (${list.length} הזמנות)
+                </div>
+                <button type="button" onclick="clearSupplierDrilldown()" style="background:#ffffff; color:#002060; border:none; padding:7px 16px; border-radius:8px; font-weight:bold; font-size:0.9rem; cursor:pointer;">חזרה לכל ההזמנות</button>
+            `;
+        listEl.appendChild(banner);
+    } else if (q) {
         const searchHeader = document.createElement('div');
         searchHeader.style.cssText = 'font-size:0.95rem; color:#002060; margin-bottom:10px; font-weight:bold;';
-        searchHeader.innerHTML = `🔍 תוצאות חיפוש עבור "${escapeXml(q)}" (${baseFiltered.length} הזמנות נמצאו):`;
+        searchHeader.textContent = `תוצאות חיפוש עבור "${q}" (${baseFiltered.length} הזמנות נמצאו):`;
         listEl.appendChild(searchHeader);
-        baseFiltered.forEach(o => listEl.appendChild(buildSupplierDetailedOrderCardElement(o)));
-        return;
     }
-
-    if (supplierViewMode === 'by_customer') {
-        if (supplierSelectedCustomer) {
-            const custOrders = baseFiltered.filter(o => (o.businessName || 'לא צוין') === supplierSelectedCustomer);
-            const banner = document.createElement('div');
-            banner.className = 'supplier-drilldown-banner';
-            banner.innerHTML = `
-                <div style="font-size:1.05rem;">
-                    🏢 מציג את כל ההזמנות של הלקוח: <b>${escapeXml(supplierSelectedCustomer)}</b> (${custOrders.length} הזמנות)
-                </div>
-                <button type="button" onclick="clearSupplierDrilldown()" style="background:#ffffff; color:#002060; border:none; padding:7px 16px; border-radius:8px; font-weight:bold; font-size:0.9rem; cursor:pointer;">🔙 חזור לרשימת כל הלקוחות</button>
-            `;
-            listEl.appendChild(banner);
-
-            custOrders.forEach(o => {
-                listEl.appendChild(buildSupplierDetailedOrderCardElement(o));
-                if (supplierHistoryMode) { const t = document.createElement('div'); t.innerHTML = orderStatusTrailHtml(o); listEl.appendChild(t.firstElementChild); }
-            });
-            return;
-        }
-
-        const groupsMap = new Map();
-        baseFiltered.forEach(o => {
-            const bName = o.businessName || 'לא צוין';
-            if (!groupsMap.has(bName)) {
-                groupsMap.set(bName, {
-                    businessName: bName,
-                    deliveryLocation: o.deliveryLocation || '',
-                    orders: [],
-                    totalWeight: 0,
-                    totalUnits: 0,
-                    unhandledCount: 0,
-                    inProgressCount: 0,
-                    deliveredCount: 0,
-                    byStage: {},
-                    latestDate: '',
-                    latestMs: 0
-                });
-            }
-            const g = groupsMap.get(bName);
-            g.orders.push(o);
-            // 27.12: "עדכון אחרון" = העדכון האחרון מכל ההזמנות של הלקוח, בתאריך ושעה רגילים (לא 2026-12-15T09:06:08Z)
-            {
-                const raw = o.updatedAt || o.createdAt || '';
-                const ms = klilAnyDateMs(raw);
-                if (ms > g.latestMs) { g.latestMs = ms; g.latestDate = /^\d{4}-\d{2}-\d{2}/.test(String(raw).trim()) ? klilIlDateTime(ms) : String(raw).trim(); }
-                else if (!g.latestMs && !g.latestDate && raw) g.latestDate = String(raw);
-            }
-            g.totalWeight += Number(o.totalWeight) || 0;
-            g.totalUnits += Number(o.totalUnits) || 0;
-            const stId = klilRowStageId(o.status);
-            g.byStage[stId] = (g.byStage[stId] || 0) + 1;
-            if (stId === 'לא טופל') g.unhandledCount++;
-            else if (stId === 'סופק') g.deliveredCount++;
-            else g.inProgressCount++;
-        });
-        // 26.12 (יורם): טור קבוע לכל סטטוס, באותו סדר ובאותו רוחב בכל שורת לקוח, כדי שהעין תעקוב למטה.
-        // סטטוס שאין ללקוח הזמנות בו - מקום ריק. סטטוס שאין לאף לקוח ברשימה - הטור לא מופיע בכלל.
-        const rowCols = KLIL_ROW_STAGES.filter(st => Array.from(groupsMap.values()).some(g => g.byStage[st.id] > 0));
-        const rowGrid = `display:grid; grid-template-columns:repeat(${rowCols.length}, var(--klil-stage-w, 118px)); gap:8px; align-items:center; direction:rtl;`;
-
-        const headerInfo = document.createElement('div');
-        headerInfo.style.cssText = 'font-size:0.92rem; color:#334155; margin-bottom:10px; font-weight:bold;';
-        headerInfo.innerHTML = `🏢 רשימת כל ההזמנות לפי שמות לקוח (${groupsMap.size} לקוחות פעילים, סה"כ ${baseFiltered.length} הזמנות) — לחץ על לקוח לכניסה להזמנות שלו או לחץ על מס' הזמנה להדפסה:`;
-        listEl.appendChild(headerInfo);
-
-        Array.from(groupsMap.values()).forEach(g => {
-            const quickOrderPills = g.orders.map(o => {
-                const stMeta = getStageMeta(o.status);
-                return `
-                    <span style="display:inline-flex; align-items:center; gap:4px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:3px 8px; font-size:0.82rem; font-weight:bold; color:#002060;">
-                        <span onclick="event.stopPropagation(); viewOrderInExcelDirectly('${escapeXml(o.orderNumber)}');" title="לחץ לצפייה בטופס הזמנה #${escapeXml(o.orderNumber)}" style="cursor:pointer;">🖨️ #${escapeXml(o.orderNumber)} (${klilStageLabelWithDate(o)})</span>${window.KlilDivisions && window.KlilDivisions.badgeHtml ? window.KlilDivisions.badgeHtml(o.items, true) : ''}
-                    </span>
-                `;
-            }).join(' ');
-
-            const row = document.createElement('div');
-            row.className = 'supplier-group-row';
-            row.onclick = () => selectSupplierCustomerGroup(g.businessName);
-            row.innerHTML = `
-                <div style="flex:1; min-width:240px;">
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
-                        <span style="font-size:1.15rem; font-weight:bold; color:#002060;">🏢 ${escapeXml(g.businessName)}</span>
-                        ${g.deliveryLocation ? `<span style="font-size:0.85rem; color:#475569;">📍 ${escapeXml(g.deliveryLocation)}</span>` : ''}
-                        <span style="font-size:0.82rem; color:#64748b;">📅 עדכון אחרון: ${escapeXml(g.latestDate)} | ⚖️ סה״כ: <b>${g.totalWeight.toFixed(2)} ק״ג</b> (${g.totalUnits} יח')</span>
-                    </div>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
-                        ${quickOrderPills}
-                    </div>
-                    <button type="button" class="btn-mgr-edit kord-go" style="margin-top:8px; padding:7px 14px; font-size:0.88rem; white-space:nowrap;">📂 כנס להזמנות (${g.orders.length}) ⬅️</button>
-                </div>
-                <div class="klil-row-stages" style="${rowGrid}">
-                    ${rowCols.map(st => g.byStage[st.id] > 0
-                        ? `<span class="status-badge ${st.css}" style="display:block; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeXml(st.label)}">${g.byStage[st.id]} <span class="klil-st-lbl">${st.label}</span></span>`
-                        : '<span></span>').join('')}
-                </div>
-            `;
-            listEl.appendChild(row);
-        });
-        return;
-    }
-
-    if (supplierViewMode === 'by_color') {
-        if (supplierSelectedColor) {
-            const colorOrders = baseFiltered.filter(o => getOrderColorsList(o).includes(supplierSelectedColor));
-            const banner = document.createElement('div');
-            banner.className = 'supplier-drilldown-banner';
-            banner.innerHTML = `
-                <div style="font-size:1.05rem;">
-                    🎨 מציג את כל ההזמנות בצבע: <b>${escapeXml(supplierSelectedColor)}</b> (${colorOrders.length} הזמנות)
-                </div>
-                <button type="button" onclick="clearSupplierDrilldown()" style="background:#ffffff; color:#002060; border:none; padding:7px 16px; border-radius:8px; font-weight:bold; font-size:0.9rem; cursor:pointer;">🔙 חזור לרשימת כל הצבעים</button>
-            `;
-            listEl.appendChild(banner);
-
-            colorOrders.forEach(o => listEl.appendChild(buildSupplierDetailedOrderCardElement(o)));
-            return;
-        }
-
-        const colorGroups = new Map();
-        baseFiltered.forEach(o => {
-            const colors = getOrderColorsList(o);
-            colors.forEach(cName => {
-                if (!colorGroups.has(cName)) {
-                    colorGroups.set(cName, {
-                        colorName: cName,
-                        orders: [],
-                        totalWeight: 0,
-                        totalUnits: 0,
-                        unhandledCount: 0
-                    });
-                }
-                const cg = colorGroups.get(cName);
-                cg.orders.push(o);
-                (o.items || []).forEach(it => {
-                    const itemCol = String(it.color || o.defaultColor || 'לבן').trim();
-                    if (itemCol === cName) {
-                        cg.totalWeight += Number(it.weight) || 0;
-                        cg.totalUnits += Number(it.qty) || 0;
-                    }
-                });
-                const stId = getStageMeta(o.status).id;
-                if (stId === 'לא טופל') cg.unhandledCount++;
-            });
-        });
-
-        const headerInfo = document.createElement('div');
-        headerInfo.style.cssText = 'font-size:0.92rem; color:#334155; margin-bottom:10px; font-weight:bold;';
-        headerInfo.innerHTML = `🎨 בחר צבע מתוך הרשימה כדי לראות את כל ההזמנות של אותו צבע (${colorGroups.size} צבעים):`;
-        listEl.appendChild(headerInfo);
-
-        Array.from(colorGroups.values()).forEach(cg => {
-            const orderNumsStr = cg.orders.map(o => `#${o.orderNumber} (${o.businessName})`).join(' | ');
-            const row = document.createElement('div');
-            row.className = 'supplier-group-row';
-            row.onclick = () => selectSupplierColorGroup(cg.colorName);
-            row.innerHTML = `
-                <div style="flex:1; min-width:240px;">
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
-                        <span style="font-size:1.15rem; font-weight:bold; color:#002060;">🎨 צבע: ${escapeXml(cg.colorName)}</span>
-                        <span style="font-size:0.86rem; background:#f1f5f9; padding:3px 9px; border-radius:8px; color:#334155;">📦 ${cg.orders.length} הזמנות בצבע זה</span>
-                    </div>
-                    <div style="font-size:0.86rem; color:#334155;">
-                        🏢 הזמנות ולקוחות: <b>${escapeXml(orderNumsStr)}</b> &nbsp;|&nbsp; ⚖️ משקל בצבע זה: <b>${cg.totalWeight.toFixed(2)} ק״ג</b> (${cg.totalUnits} יח')
-                    </div>
-                </div>
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    ${cg.unhandledCount > 0 ? `<span class="status-badge st-unhandled">🔴 ${cg.unhandledCount} לא טופל</span>` : ''}
-                    <button type="button" class="btn-mgr-edit" style="background:#002060; padding:9px 16px; font-size:0.9rem;">📂 הצג הזמנות בצבע ${escapeXml(cg.colorName)} (${cg.orders.length}) ⬅️</button>
-                </div>
-            `;
-            listEl.appendChild(row);
-        });
-        return;
-    }
-
-    if (supplierViewMode === 'by_order_num') {
-        const sorted = [...baseFiltered].sort((a, b) => {
-            const seqA = Number(a.orderSeq) || parseInt(String(a.orderNumber).replace(/\D/g, ''), 10) || 0;
-            const seqB = Number(b.orderSeq) || parseInt(String(b.orderNumber).replace(/\D/g, ''), 10) || 0;
-            return supplierOrderSortAsc ? (seqA - seqB) : (seqB - seqA);
-        });
-
-        const sortBar = document.createElement('div');
-        sortBar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;';
-        sortBar.innerHTML = `
-            <span style="font-size:0.92rem; color:#334155; font-weight:bold;">🔢 כל ההזמנות ממוינות לפי מספר הזמנה (${sorted.length} הזמנות):</span>
-            <button type="button" onclick="supplierOrderSortAsc = !supplierOrderSortAsc; renderAdminOrdersRepository();" style="background:#fff; color:#002060; border:1.5px solid #002060; padding:6px 14px; border-radius:8px; font-weight:bold; font-size:0.84rem; cursor:pointer;">
-                ${supplierOrderSortAsc ? '⬆️ ממוין מהישן לחדש (KG-1001 ⬅️) - לחץ להיפוך' : '⬇️ ממוין מהחדש לישן (האחרונה בראש) - לחץ להיפוך'}
-            </button>
-        `;
-        listEl.appendChild(sortBar);
-
-        sorted.forEach(o => {
-            listEl.appendChild(buildSupplierDetailedOrderCardElement(o));
-        });
-    }
+    [...list].sort(byDate).forEach(o => {
+        listEl.appendChild(buildSupplierDetailedOrderCardElement(o));
+        if (supplierHistoryMode && supplierSelectedCustomer) { const t = document.createElement('div'); t.innerHTML = orderStatusTrailHtml(o); listEl.appendChild(t.firstElementChild); }
+    });
 }
 
 
