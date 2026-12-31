@@ -1317,7 +1317,7 @@
     function giveFile(f) { if (!caught) return false; Object.defineProperty(caught, 'files', { value: [f] }); caught.onchange(); return true; }
     var cf = window.confirm, al = window.alert, wo = window.open;
     try {
-      await go('orders'); await sleep(1200);
+      await drillFirst(); await sleep(1200);
       var strips = document.querySelectorAll('.kord-approval');
       add('approval', 'order cards', 'the approval row shows in the order cards', strips.length > 0 ? 'PASS' : 'FAIL', strips.length + ' rows');
       var s0 = strips[0], no = s0 && s0.getAttribute('data-order');
