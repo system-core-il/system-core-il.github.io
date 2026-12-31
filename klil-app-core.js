@@ -9952,7 +9952,10 @@ function injectAdminTabsForCustomersAndOrders() {
   #mgrTabOrders .supplier-mode-btn:first-of-type{border-radius:0 8px 8px 0!important}
   #mgrTabOrders .supplier-mode-btn:last-of-type{border-radius:8px 0 0 8px!important}
   #mgrTabOrders .supplier-mode-btn.active{background:#002060!important;color:#fff!important;border-color:#002060!important}
-  #mgrTabOrders #supSortNewestBtn{border-radius:8px!important;margin:0!important;white-space:nowrap}
+  #mgrTabOrders #supSortNewestBtn{border-radius:8px!important;margin:0!important;white-space:nowrap;flex:0 0 auto!important;height:38px!important;box-sizing:border-box!important;padding:0 14px!important}
+  #mgrTabOrders #adminOrdersSearchInput{height:38px!important;box-sizing:border-box!important}
+  #mgrTabOrders .supplier-view-mode-bar > div:first-child{width:auto!important;flex:0 0 auto!important;overflow:visible!important}
+  #mgrTabOrders .supplier-view-mode-bar > div:last-child{width:auto!important;flex:1 1 auto!important;min-width:0!important}
 }
 #klilSuppliedPeriodBar{display:flex;align-items:center;gap:10px;direction:rtl;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px}
 #klilSuppliedPeriodBar .kl-sp-label{font-weight:700;color:#15803d;font-size:0.88rem;white-space:nowrap}
