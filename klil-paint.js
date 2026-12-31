@@ -298,6 +298,8 @@
             P + ' .shop h4{margin:0 0 6px;color:#002060}' + P + ' .shop .big{font-size:1.4rem;font-weight:bold;color:#002060}',
             P + ' .muted{color:#64748b;font-size:0.8rem}' + P + ' .late{color:#b91c1c;font-weight:bold}',
             P + ' .empty{padding:14px;text-align:center;color:#64748b}' + P + ' .wrap{overflow-x:auto}',
+            // 31.12 (יורם: "אין לי גלילה"): המסך נגלל בתוך מרכז הניהול, כמו רכש ומלאי, והשורות התחתונות לא נחתכות
+            '#mgrTabPaint{flex:1 1 0%;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box}',
             P + ' .warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:7px 10px;font-size:0.85rem;margin:8px 0}',
             '@media (max-width:899px){#klilPaintDlg table.klil-cards thead{display:none}#klilPaintDlg table.klil-cards,#klilPaintDlg table.klil-cards tbody{display:block;width:100%;min-width:0;background:none}#klilPaintDlg table.klil-cards tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff}#klilPaintDlg table.klil-cards td{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;padding:3px 0;min-width:0}#klilPaintDlg table.klil-cards td:first-child,#klilPaintDlg table.klil-cards td.w2{grid-column:1/-1}#klilPaintDlg table.klil-cards td:first-child{display:block}#klilPaintDlg table.klil-cards td[data-l]::before{content:attr(data-l);color:#64748b;font-size:0.8rem;font-weight:400}}',
             '#klilPaintDlg{position:fixed;inset:0;z-index:1000005;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px}',
@@ -482,7 +484,7 @@
     }
 
     // ---------- חלונות שליחה וקליטה ----------
-    function renderDlg() {
+    function renderDlg(keep) {
         var el = document.getElementById('klilPaintDlg');
         if (!st.dlg) { if (el) el.remove(); return; }
         injectCss();
@@ -492,7 +494,15 @@
             el.onclick = function (e) { if (e.target === el && !st.busy) { st.dlg = null; renderDlg(); } };
             document.body.appendChild(el);
         }
+        // 31.12 (יורם: "אפשר בלי Enter?"): ציור תוך כדי כתיבה. התיבה שבה כותבים נשארת אותה תיבה, עם הפוקוס והסמן,
+        // וגם מקום הגלילה בחלון נשאר
+        var ob = el.querySelector('.box'), top = ob ? ob.scrollTop : 0;
         el.innerHTML = '<div class="box klil-paint">' + (st.dlg.kind === 'send' ? sendHtml() : recvHtml()) + '</div>';
+        if (keep && keep.getAttribute) {
+            var f = keep.getAttribute('data-f'), nw = f && el.querySelector('[data-f="' + f + '"]');
+            if (nw) { nw.replaceWith(keep); try { keep.focus({ preventScroll: true }); } catch (e) {} }
+        }
+        var nb = el.querySelector('.box'); if (nb && top) nb.scrollTop = top;
     }
     function sendHtml() {
         var d = st.dlg, o = findOrder(d.orderNo), b = st.busy ? ' disabled' : '';
@@ -561,7 +571,7 @@
         });
         h += '</tbody></table></div>';
         var tot = num(d.total), gap = tot > 0 ? tot - calcTot : 0;
-        h += '<div class="p-bar" style="margin-top:10px"><label><b>משקל בפועל כולל</b> <input type="number" min="0" step="0.1" value="' + esc(tot > 0 ? d.total : '') + '" placeholder="' + fmt(calcTot, 1) + '" style="width:100px" onchange="KlilPaint.dlgSet(\'total\',this.value)"> ק״ג</label>' +
+        h += '<div class="p-bar" style="margin-top:10px"><label><b>משקל בפועל כולל</b> <input type="number" min="0" step="0.1" value="' + esc(tot > 0 ? d.total : '') + '" placeholder="' + fmt(calcTot, 1) + '" style="width:100px" data-f="total" oninput="KlilPaint.dlgLive(\'total\',this)" onchange="KlilPaint.dlgSet(\'total\',this.value)"> ק״ג</label>' +
             '<span class="muted">מחושב: ' + fmt(calcTot, 1) + ' ק״ג' + (tot > 0 ? ' · פער: ' + (gap > 0 ? '+' : '') + fmt(gap, 1) + ' ק״ג (' + (calcTot > 0 ? (gap > 0 ? '+' : '') + fmt(gap / calcTot * 100, 1) : '0') + '%)' : '') + '</span></div>';
         var ovr = overInfo(calcTot, tot);
         if (ovr) h += '<div class="warn" data-k="paint-over">חריגה במשקל: ' + esc(overText(ovr)) + '</div>';
@@ -596,6 +606,7 @@
             if (k === 'orderNo') { openSend(v); return; }
             st.dlg[k] = v; renderDlg();
         },
+        dlgLive: function (k, inp) { if (!st.dlg || !inp) return; st.dlg[k] = inp.value; renderDlg(inp); },
         dlgQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = Math.max(0, Math.floor(num(v))); if (st.dlg.kind === 'send') { st.dlg.short = null; st.dlg.sol = ''; } renderDlg(); } },
         dlgKg: function (i, v) { if (st.dlg) { st.dlg.kg[i] = num(v); renderDlg(); } },
         forOrder: function (no) { return rowsFor(no); },
