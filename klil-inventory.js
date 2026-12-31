@@ -699,9 +699,13 @@
     // ליד קוד צבע של ספק מופיע גם הצבע עצמו (29.12)
     function colorText(c) { try { return window.KlilColors.withColor(c); } catch (e) { return c; } }
     window.addEventListener('klil-color-codes', function () { var r = document.getElementById('mgrTabInventory'); if (r && r.style.display !== 'none' && r.offsetParent && !(document.activeElement && r.contains(document.activeElement))) render(); });
+    // 31.12 (יורם: "גימור"): ביומן כתוב "גולמי" או הצבע בנוסח האחיד, בלי "צבוע ·". במצבעה נשאר כתוב שזה במצבעה
     function bucketText(state, color) {
         if (!state) return '–';
-        return STATE_LABEL[state] + (state !== 'raw' && color ? ' · ' + colorText(color) : '');
+        if (state === 'raw') return 'גולמי';
+        var f = color ? colorText(color) : '';
+        if (state === 'painter') return 'במצבעה' + (f ? ' · ' + f : '');
+        return f || STATE_LABEL[state] || state;
     }
     function renderLog(pm) {
         var list = st.movements.slice().sort(function (a, b) { return Number(b.id) - Number(a.id); });
