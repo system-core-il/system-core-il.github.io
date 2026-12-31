@@ -6066,8 +6066,20 @@ function getStageMeta(statusStr) {
 }
 
 // "סופק 13.12": תאריך האספקה ליד הסטטוס, רק בהזמנה שסופקה
+// 31.12 (יורם: "היה צריך להיות רשום סופק חלקית או הגיע חלקית"): הזמנה שהגיע או יצא רק חלק ממנה. למנהל בלבד, ומוצג בלבד:
+// הסטטוס בשרת לא משתנה, ולכן גם לא הנעילות וההודעות ללקוח. הנתון מ-klil-ship.js
+function klilOrderPartial(o) {
+    return (o && typeof isAdminAuthenticated !== 'undefined' && isAdminAuthenticated && window.KlilShip && window.KlilShip.partial) ? window.KlilShip.partial(o) : null;
+}
+// בסינון ובספירה: "מוכן לאספקה" שחסר בה חלק נספרת ב"בטיפול"
+function klilShownStageId(o) {
+    const id = getStageMeta(o && o.status).id;
+    return id === 'מוכן לאספקה' && klilOrderPartial(o) ? 'בטיפול' : id;
+}
 function klilStageLabelWithDate(o) {
     const meta = getStageMeta(o && o.status);
+    const part = klilOrderPartial(o);
+    if (part) return part.text;
     if (meta.id !== 'סופק') return meta.shortLabel;
     const iso = String((o && o.deliveredDateIso) || '').slice(0, 10);
     const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -12425,7 +12437,7 @@ function renderSupplierKpiDashboard() {
     const counts = { all: ordersRepository.length, open: 0 };
     SUPPLIER_WORKFLOW_STAGES.forEach(st => counts[st.id] = 0);
     ordersRepository.forEach(o => {
-        const stId = getStageMeta(o.status).id;
+        const stId = klilShownStageId(o);
         counts[stId] = (counts[stId] || 0) + 1;
         if (stId !== 'סופק') counts.open++;
     });
@@ -12690,11 +12702,11 @@ function renderAdminOrdersRepository() {
     const baseFiltered = ordersRepository.filter(o => {
         const meta = getStageMeta(o.status);
         if (activeSupplierStatusFilter === 'open') { if (meta.id === 'סופק') return false; }
-        else if (activeSupplierStatusFilter !== 'all' && meta.id !== activeSupplierStatusFilter) return false;
+        else if (activeSupplierStatusFilter !== 'all' && klilShownStageId(o) !== activeSupplierStatusFilter) return false;
         if (activeSupplierStatusFilter === 'סופק' && activeSuppliedPeriod && !klilSuppliedInPeriod(o, activeSuppliedPeriod)) return false;
         if (!q) return true;
         const colorsStr = getOrderColorsList(o).join(' ');
-        return `${o.orderNumber} ${o.businessName} ${o.clientLabel} ${o.customerUsername} ${meta.id} ${colorsStr} ${o.deliveredDate || ''} ${o.orderNotes || ''} ${o.supplierNotes || ''}`.toLowerCase().includes(q);
+        return `${o.orderNumber} ${o.businessName} ${o.clientLabel} ${o.customerUsername} ${(klilOrderPartial(o) || {}).text || meta.id} ${colorsStr} ${o.deliveredDate || ''} ${o.orderNotes || ''} ${o.supplierNotes || ''}`.toLowerCase().includes(q);
     });
 
     listEl.innerHTML = '';

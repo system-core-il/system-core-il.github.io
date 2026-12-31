@@ -5,11 +5,13 @@
  * - לחיצה על שורה פותחת את חלון היציאה הקיים (KlilPurchase.ship). סגירה מחזירה לרשימה.
  * - קריאה בלבד: המסך עצמו לא משנה סטטוס, מלאי או הזמנה.
  * - אספקה חלקית לפני שהכול מוכן נשארת בתוך ההזמנה.
+ * - הזמנה שהגיע רק חלק ממנה לא מופיעה כאן, ובמסכי המנהל היא רשומה "הגיע חלקית, 26 מתוך 40" (או "סופק חלקית" אם חלק כבר יצא).
+ *   מחושב מהמלאי ומהיציאות (klil_orders_partial, קריאה בלבד). הסטטוס של ההזמנה לא משתנה.
  */
 (function (window, document) {
     'use strict';
     if (window.KlilShip) return;
-    var READY = 'מוכן לאספקה', st = { q: '' }, last = '', shipping = false;
+    var READY = 'מוכן לאספקה', st = { q: '' }, last = '', shipping = false, part = {}, partSig = '', partAt = 0, partStamp = '', partBusy = false;
 
     function root() { return document.getElementById('mgrTabShip'); }
     function shown() { var r = root(); return !!(r && r.style.display !== 'none' && r.offsetParent); }
@@ -21,7 +23,7 @@
 
     function ready() {
         return orders().filter(function (o) {
-            return o && o.orderNumber && !o.deleted && !o.deletedAt && String(o.status || '').trim() === READY;
+            return o && o.orderNumber && !o.deleted && !o.deletedAt && String(o.status || '').trim() === READY && !partial(o);
         }).map(function (o) {
             var u = 0, kg = 0;
             (o.items || []).forEach(function (it) { u += num(it.qty); kg += num(it.weight); });
@@ -29,6 +31,34 @@
             return { no: o.orderNumber, who: customer(o), to: o.deliveryLocation || '', units: u, kg: kg,
                 date: d ? String(d.text).replace(/^[^\d]+/, '') : '', late: !!(d && d.late) };
         }).sort(function (a, b) { return num(String(b.no).replace(/\D/g, '')) - num(String(a.no).replace(/\D/g, '')); });
+    }
+
+    // ---------- הגיע חלקית / סופק חלקית ----------
+    function partial(o) {
+        var p = o && part[o.orderNumber];
+        if (!p || ['בטיפול', 'נשלח לצבע', READY].indexOf(String(o.status || '').trim()) < 0) return null;
+        var out = num(p.shipped) > 0;
+        return { text: (out ? 'סופק חלקית, ' : 'הגיע חלקית, ') + fmt(out ? p.shipped : p.arrived) + ' מתוך ' + fmt(p.qty), qty: num(p.qty), arrived: num(p.arrived), shipped: num(p.shipped) };
+    }
+    function token() { try { return window.sessionStorage.getItem('klil_auth_admin_token_v1') || window.localStorage.getItem('klil_auth_admin_token_v1') || ''; } catch (e) { return ''; } }
+    function client() { return window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null); }
+    function adminOpen() { var o = document.getElementById('profileManagerOverlay'); return !!(o && token() && window.getComputedStyle(o).display !== 'none'); }
+    // נטען כשמרכז הניהול פתוח: כשמשהו השתנה בהזמנות, בצבע או ברכש (החתימה של klil-live.js), ולכל היותר פעם בדקה
+    async function loadPart(force) {
+        if (partBusy || document.hidden || !adminOpen()) return;
+        var L = window.KlilLive && window.KlilLive._state && window.KlilLive._state().last, sg = L ? [L.orders, L.paint, L.pos].join('~') : '';
+        if (!force && sg === partStamp && Date.now() - partAt < 60000) return;
+        var c = client(); if (!c) return;
+        partBusy = true; partStamp = sg; partAt = Date.now();
+        try {
+            var r = (await c.rpc('klil_orders_partial', { p_token: token() })).data;
+            if (!r || !r.ok || !Array.isArray(r.rows)) return;
+            var s = JSON.stringify(r.rows); if (s === partSig) return;
+            partSig = s; part = {}; r.rows.forEach(function (x) { part[x.order] = x; });
+            draw();
+            var a = document.activeElement, l = document.getElementById('adminOrdersListContainer');
+            if (l && l.offsetParent && !(a && l.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) && typeof renderAdminOrdersRepository === 'function') renderAdminOrdersRepository();
+        } catch (e) {} finally { partBusy = false; }
     }
 
     function css() {
@@ -87,9 +117,10 @@
     }
     // הרשימה מתעדכנת לבד: כשהזמנה הופכת למוכנה, וכשהיציאה נרשמה והיא כבר לא כאן
     setInterval(function () {
+        loadPart();
         if (!shown()) return;
         var d = window.KlilPurchase && window.KlilPurchase._state && window.KlilPurchase._state.dlg, now = !!(d && d.kind === 'ship');
-        if (shipping && !now) { try { window.KlilSync && window.KlilSync.pullOrders && window.KlilSync.pullOrders(); } catch (e) {} }
+        if (shipping && !now) { loadPart(true); try { window.KlilSync && window.KlilSync.pullOrders && window.KlilSync.pullOrders(); } catch (e) {} }
         shipping = now;
         draw();
     }, 1000);
@@ -130,7 +161,7 @@
     }
     // כניסה מהתפריט: הרשימה המלאה מההתחלה
     function menu() { st.q = ''; draw(true); var r = root(); if (r) r.scrollTop = 0; }
-    window.KlilShip = { menu: menu, open: open, _ready: ready, _state: st };
+    window.KlilShip = { menu: menu, open: open, partial: partial, _load: loadPart, _ready: ready, _state: st };
     function boot() { wrap(); ensure(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
     var tries = 0, t = setInterval(function () { wrap(); if (ensure() || ++tries > 40) clearInterval(t); }, 500);
