@@ -9969,7 +9969,7 @@ function injectAdminTabsForCustomersAndOrders() {
                     <button type="button" id="supSortNewestBtn" class="supplier-mode-btn active" onclick="toggleSupplierOrderSort()" title="הפוך את סדר ההזמנות">מהחדש לישן</button>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <input type="text" id="adminOrdersSearchInput" placeholder="🔍 חפש מס' הזמנה (KG-...), שם לקוח, צבע או פרויקט..." oninput="renderAdminOrdersRepository()" style="min-width:260px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem;">
+                    <input type="text" id="adminOrdersSearchInput" placeholder="חפש מס' הזמנה (KG-...), שם לקוח, צבע או פרויקט..." oninput="renderAdminOrdersRepository()" style="min-width:260px; padding:8px 12px; border:1.5px solid #002060; border-radius:8px; font-size:0.9rem;">
                 </div>
             </div>
 
