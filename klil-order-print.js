@@ -119,6 +119,9 @@
         var custName = ord.businessName || (cust && cust.businessName) || '';
         var addr = ord.deliveryLocation || (cust && cust.deliveryLocation) || '';
         var contact = cust ? [cust.contactName, cust.phone].filter(Boolean).join(', ') : '';
+        // 31.12 (יורם): מספר ההזמנה של הלקוח ושם הפרויקט מאישור הלקוח בהזמנה
+        var custPo = (window.KlilOrderApproval && ord.orderNumber) ? window.KlilOrderApproval.customerPo(ord.orderNumber) : '';
+        var project = String(ord.clientLabel || '').trim(); if (project === 'לא צוין') project = '';
         var src = ord.supplierNotes && /QT-\d+/.test(ord.supplierNotes) ? 'הצעת מחיר ' + ord.supplierNotes.match(/QT-\d+/)[0] : '';
         var logo = new URL('klil-logo-full.png', document.baseURI).href;
         var bc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(barcodeSvg(String(ord.orderNumber || '')));
@@ -145,7 +148,7 @@
             '<div class="title"><h1>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + (window.KlilDivisions ? ' · ' + esc(window.KlilDivisions.docLabel(ord.items)) : '') + '</h1>' + (ord.__draftTitle ? '' : '<img src="' + bc + '">') + '</div>' +
             '<table class="lines"><thead><tr><th>שורה</th><th>מק"ט</th><th>תמונה</th><th>תאור מוצר</th><th>כמות מוטות</th><th>צבע</th><th>אורך (מ\')</th><th>משקל</th><th>' + (allKg ? 'מחיר לק"ג' : 'מחיר') + '</th><th>סה"כ שורה</th></tr></thead><tbody>' + rows + '</tbody></table>' +
             seriesTable(items) +
-            '<div class="bottom"><div class="meta"><span class="mut">הזמנתכם:</span><br>' + (src ? '<span class="mut">מקור:</span> ' + esc(src) + '<br>' : '') +
+            '<div class="bottom"><div class="meta"><span class="mut">הזמנתכם:</span> ' + esc(custPo) + '<br>' + (project ? '<span class="mut">פרויקט:</span> ' + esc(project) + '<br>' : '') + (src ? '<span class="mut">מקור:</span> ' + esc(src) + '<br>' : '') +
             (addr ? '<span class="mut">כתובת אספקה:</span> ' + esc(addr) + '<br>' : '') + '<span class="mut">סוכן:</span><br>' +
             (cust && cust.accountKey ? '<span class="mut">מס\' לקוח:</span> ' + esc(cust.accountKey) + '<br>' : '') + (cust && cust.companyId ? '<span class="mut">' + esc(window.klilIdLabel ? window.klilIdLabel(cust.companyId) : 'מספר מזהה') + ':</span> ' + esc(cust.companyId) + '<br>' : '') +
             (ord.orderNotes ? '<span class="mut">הערות:</span> ' + esc(ord.orderNotes) + '<br>' : '') +

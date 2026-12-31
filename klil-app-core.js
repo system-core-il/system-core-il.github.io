@@ -12551,6 +12551,7 @@ function buildSupplierDetailedOrderCardElement(o) {
                 <input type="text" value="${escapeXml(o.supplierNotes || '')}" placeholder="למשל: נשלח למצבעת הגליל / מס' תעודת משלוח / שם נהג..." onchange="updateOrderSupplierNotesFromAdmin('${escapeXml(o.orderNumber)}', this.value)" style="flex:1; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem;">
             </div>
         </div>
+        ${window.KlilOrderApproval ? window.KlilOrderApproval.stripHtml(o) : ''}
 
         <details style="margin-top:10px;">
             <summary style="cursor:pointer; font-size:0.88rem; font-weight:bold; color:#002060;">📋 הצג פירוט מלא של הפרופילים בהזמנה זו (${o.items ? o.items.length : 0} שורות)</summary>
