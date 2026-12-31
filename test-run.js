@@ -1360,13 +1360,13 @@
       var upd = [], realU = window.KlilSync && window.KlilSync.updateOrderFields;
       if (window.KlilSync) window.KlilSync.updateOrderFields = function (n, f) { upd.push([n, f]); return Promise.resolve({ ok: true }); };
       var prIn = document.querySelector('.kord-approval[data-order="' + no + '"]').querySelectorAll('input')[1];
-      prIn.value = 'מרלוג ראם'; prIn.dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
+      var PRJ = 'מרלוג ראם ' + (Date.now() % 1000); prIn.value = PRJ; prIn.dispatchEvent(new Event('change', { bubbles: true })); await sleep(500);
       if (window.KlilSync && realU) window.KlilSync.updateOrderFields = realU;
       var ord = ordersRepository.find(function (o) { return o.orderNumber === no; });
-      add('approval', 'שם פרויקט', 'written to the order\'s own project field (client_label) only', ord.clientLabel === 'מרלוג ראם' && upd.length === 1 && upd[0][1].client_label === 'מרלוג ראם' && Object.keys(upd[0][1]).sort().join(',') === 'client_label,updated_at' ? 'PASS' : 'FAIL', JSON.stringify(upd));
+      add('approval', 'שם פרויקט', 'written to the order\'s own project field (client_label) only', ord.clientLabel === PRJ && upd.length === 1 && upd[0][1].client_label === PRJ && Object.keys(upd[0][1]).sort().join(',') === 'client_label,updated_at' ? 'PASS' : 'FAIL', JSON.stringify(upd));
       // print
       var html = window.klilBuildOrderPrintHtml(ord);
-      add('approval', 'order print', 'shows הזמנתכם PO26000908 and פרויקט מרלוג ראם', /הזמנתכם:<\/span> PO26000908/.test(html) && /פרויקט:<\/span> מרלוג ראם/.test(html) ? 'PASS' : 'FAIL', '');
+      add('approval', 'order print', 'shows הזמנתכם PO26000908 and פרויקט מרלוג ראם', /הזמנתכם:<\/span> PO26000908/.test(html) && html.indexOf('פרויקט:</span> ' + PRJ) >= 0 ? 'PASS' : 'FAIL', '');
       var other = ordersRepository.find(function (o) { return o.orderNumber !== no; });
       var html2 = window.klilBuildOrderPrintHtml(Object.assign({}, other, { clientLabel: 'לא צוין' }));
       add('approval', 'order print without them', 'הזמנתכם empty, no project line', /הזמנתכם:<\/span> <br>/.test(html2) && !/פרויקט:<\/span>/.test(html2) ? 'PASS' : 'FAIL', '');
