@@ -4,7 +4,7 @@
 // * הזמנת רכש: ספק, סוג (חו"ל / מקומי), מטבע ושער, תאריך צפוי, פריטים מהקטלוג, הובלה, מכס ועלויות נוספות.
 // * קליטה: כמות ומשקל בפועל, אפשר חלקית. עלות נחתת לק"ג מחושבת בשרת.
 // * בחלון ההזמנה: הזמנת רכש מקומית להזמנה, שמירת מלאי, יציאה ללקוח (חלקית), והרשימות של ההזמנה.
-// * יציאה ללקוח היא רישום פנימי של הוצאת מלאי, לא תעודת משלוח רשמית.
+// * יציאה ללקוח מורידה מלאי ומפיקה תעודת משלוח להדפסה (לנהג), בלי מחירים.
 // * הכול דרך פונקציות בשרת שבודקות טוקן מנהל (klil_purchase_*, klil_po_*, klil_stock_*, klil_order_*).
 // =========================================================================
 (function (window, document) {
@@ -1308,14 +1308,28 @@
         });
         if (!lines.length) { toast('לא סומנו מוטות ליציאה', 'error'); return; }
         if (shipLeft(d, o) > 0 && String(d.reason || '').trim().length < 3) { toast('אספקה חלקית: חובה לרשום סיבה', 'error'); return; }
+        var win = null; try { win = window.open('', '_blank'); } catch (e) {} // נפתח מיד בלחיצה, אחרת הדפדפן חוסם
+        if (win) { try { win.document.write('<div dir="rtl" style="font-family:Arial;padding:30px">מכין תעודת משלוח…</div>'); } catch (e) {} }
         st.busy = true; renderDlg();
         var r = await rpc('klil_order_ship', { p_token: token(), p_order: d.orderNo, p_lines: lines, p_reason: shipLeft(d, o) > 0 ? String(d.reason).trim() : null });
         st.busy = false;
-        if (!r || !r.ok) { toast('היציאה לא נרשמה: ' + reasonText(r), 'error'); renderDlg(); return; }
+        if (!r || !r.ok) { try { win && win.close(); } catch (e) {} toast('תעודת המשלוח לא הופקה: ' + reasonText(r), 'error'); renderDlg(); return; }
         st.dlg = null; renderDlg();
-        toast('נרשמה יציאה ' + r.shipment_number + '. המלאי ירד והשמירות של ההזמנה נוצלו.', 'success');
+        toast('הופקה תעודת משלוח ' + r.shipment_number + '. המלאי ירד והשמירות של ההזמנה נוצלו.', 'success');
+        await printShip(r.shipment_number, d.orderNo, win);
         loadAvail(); loadOrder(d.orderNo);
         try { if (window.KlilInventory && window.KlilInventory.refresh) window.KlilInventory.refresh(false); } catch (e) {}
+    }
+
+    // תעודת משלוח להדפסה: אחרי ההפקה, ושוב מתוך ההזמנה. win: חלון שכבר נפתח בלחיצה
+    async function printShip(shNo, orderNo, win) {
+        if (!win) { try { win = window.open('', '_blank'); } catch (e) {} }
+        if (!win) { toast('הדפדפן חסם את חלון ההדפסה. צריך לאפשר חלונות קופצים לאתר, ואז להדפיס מתוך ההזמנה.', 'error'); return; }
+        var o = findOrder(orderNo), find = function (a) { return (a || []).filter(function (x) { return x.shipment_number === shNo; })[0]; };
+        var s = st.ord.no === orderNo ? find(st.ord.ships) : null;
+        if (!s) { var b = await rpc('klil_order_shipments', { p_token: token(), p_order: orderNo }); s = b && b.ok ? find(b.rows) : null; }
+        if (!s || !window.klilBuildShipNoteHtml) { try { win.close(); } catch (e) {} toast('לא הצלחתי לפתוח את תעודת המשלוח ' + shNo + '. אפשר להדפיס אותה מתוך ההזמנה.', 'error'); return; }
+        win.document.open(); win.document.write(window.klilBuildShipNoteHtml(o, s)); win.document.close();
     }
 
     // ---------- דוח פערים וסגירה ידנית ----------
@@ -2636,12 +2650,11 @@
             }).join('') + '</tbody></table></div>';
         h += '<h4>יציאות ללקוח</h4>';
         if (!o.ships.length) h += '<div class="empty">עוד לא יצא כלום</div>';
-        else h += '<div class="wrap"><table><thead><tr><th>יציאה</th><th>תאריך</th><th>מוטות</th><th>ק״ג</th><th>ע״י</th><th>סטטוס</th><th>סיבה לאספקה חלקית</th></tr></thead><tbody>' +
+        else h += '<div class="wrap"><table><thead><tr><th>יציאה</th><th>תאריך</th><th>מוטות</th><th>ק״ג</th><th>ע״י</th><th>סטטוס</th><th>סיבה לאספקה חלקית</th><th>תעודת משלוח</th></tr></thead><tbody>' +
             o.ships.map(function (s) {
                 return '<tr><td class="num">' + esc(s.shipment_number) + '</td><td>' + esc(dShort(s.shipped_at || s.created_at)) + '</td><td>' + fmt(s.total_units, 0) + '</td>' +
-                    '<td>' + (s.total_weight != null ? fmt(s.total_weight, 1) : '—') + '</td><td>' + esc(s.shipped_by || '') + '</td><td>' + badge(s.status || 'יצא') + '</td><td>' + esc(s.notes || '—') + '</td></tr>';
+                    '<td>' + (s.total_weight != null ? fmt(s.total_weight, 1) : '—') + '</td><td>' + esc(s.shipped_by || '') + '</td><td>' + badge(s.status || 'יצא') + '</td><td>' + esc(s.notes || '—') + '</td><td><button class="u-btn sm" onclick="KlilPurchase.printShip(\'' + jsq(s.shipment_number) + '\',\'' + jsq(no) + '\')">הדפס</button></td></tr>';
             }).join('') + '</tbody></table></div>';
-        h += '<div class="muted" style="margin-top:6px">יציאה ללקוח היא רישום פנימי של הוצאת מלאי, לא תעודת משלוח רשמית.</div>';
         return h + '</div>';
     }
     // 20.12 (יורם): הפאנלים של מלאי, רכש, מצבעה ויציאה בחלון ההזמנה הם למנהל בלבד. לקוח לא רואה אותם
@@ -3150,9 +3163,9 @@
             return num(d.qty[i]) > (a ? num(a.available) : 0) + ownReserved(o.orderNumber, it.itemId, len, stt, c);
         });
         if (short) h += '<div class="warn">בחלק מהשורות אין מספיק מלאי. השרת לא ירשום יציאה שאין לה מלאי.</div>';
-        h += '<div class="muted" style="margin-top:6px"><b>' + fmt(tu, 0) + '</b> מוטות יוצאים' + (open > 0 ? ', <b>' + fmt(open, 0) + '</b> נשארים פתוחים' : '') + ' · רישום פנימי, לא תעודת משלוח רשמית</div>';
+        h += '<div class="muted" style="margin-top:6px"><b>' + fmt(tu, 0) + '</b> מוטות יוצאים' + (open > 0 ? ', <b>' + fmt(open, 0) + '</b> נשארים פתוחים' : '') + '</div>';
         if (open > 0) h += '<div style="margin-top:10px"><label><b>סיבה לאספקה חלקית (חובה)</b><textarea id="klilShipReason" rows="2" maxlength="300" style="width:100%;box-sizing:border-box;margin-top:4px" oninput="KlilPurchase.shipReason(this.value)">' + esc(d.reason || '') + '</textarea></label></div>';
-        return h + busyBtns(open > 0 ? 'רשום אספקה חלקית' : 'רשום יציאה', 'doShip', 'go');
+        return h + busyBtns('הפק תעודת משלוח', 'doShip', 'go');
     }
 
     // ---------- API ----------
@@ -3826,6 +3839,7 @@
         removeItem: function (i) { var d = st.dlg; if (d && d.kind === 'po' && !d.locked && !d.sea) { d.p.items.splice(i, 1); renderDlg(); } },
         dlgOverTo: function (i, v) { if (st.dlg) { st.dlg.overTo = st.dlg.overTo || {}; st.dlg.overTo[i] = v || null; } },
         dlgQty: function (i, v) { if (st.dlg) { st.dlg.qty[i] = Math.max(0, Math.floor(num(v))); renderDlg(); } },
+        printShip: function (sh, no) { return printShip(sh, no); },
         dlgKg: function (i, v) { if (st.dlg) { st.dlg.kg[i] = num(v); renderDlg(); } },
         dlgTotalKg: function (v) { if (st.dlg) { st.dlg.totalKg = num(v) > 0 ? num(v) : ''; renderDlg(); } },
         dlgState: function (i, v) { if (st.dlg && st.dlg.state) { st.dlg.state[i] = v === 'raw' ? 'raw' : 'painted'; renderDlg(); } },

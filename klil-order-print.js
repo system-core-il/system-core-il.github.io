@@ -85,6 +85,30 @@
             '<tr class="tot"><td class="desc">סה"כ</td><td>' + ti + '</td><td>' + tb + '</td><td>' + kg(tk) + '</td></tr></tbody></table>';
     }
 
+    // העיצוב והכותרת משותפים לאישור הזמנה ולתעודת משלוח
+    function docCss() {
+        return '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+            'body{font-family:Arial,Tahoma,sans-serif;direction:rtl;color:#1e293b;margin:0;font-size:12px}' +
+            '.top{display:flex;justify-content:space-between;align-items:flex-start}.co b{font-size:20px;color:' + NAVY + '}.co div{color:#475569;line-height:1.5}' +
+            '.brand{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:flex-end;gap:0;direction:rtl}.brand .gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;letter-spacing:-0.5px;line-height:0.78;position:relative;z-index:10;white-space:nowrap;display:inline-block;font-size:18.55px;letter-spacing:-0.27px;margin:0 0 5.93px -13.48px;padding:2.16px 3.23px}.logo{height:62px;width:auto;display:block;flex-shrink:0;margin:0}.gold{height:3px;background:' + GOLD + ';margin:10px 0 12px}.gold.thin{height:2px;margin-top:18px}' +
+            '.to{display:flex;justify-content:space-between;margin-bottom:14px;line-height:1.5}.to .lbl{color:' + GOLD + ';font-weight:bold}.mut{color:#475569}' +
+            '.title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.title h1{margin:0;font-size:22px;color:' + NAVY + '}.title img{height:40px}' +
+            'table.lines{width:100%;border-collapse:collapse}table.lines th{background:' + NAVY + ';color:#fff;padding:6px 4px;font-size:11px}' +
+            'table.lines td{border:1px solid #cbd5e1;padding:5px 4px;text-align:center;font-size:11px;vertical-align:middle}table.lines tr.alt td{background:#f8fafc}' +
+            'td.sku{color:' + NAVY + ';font-weight:bold;white-space:nowrap}td.sku .grp{font-size:9px;color:#7a5a00;font-weight:bold;margin-top:2px}td.desc{text-align:right}td.img img{max-width:70px;max-height:40px;object-fit:contain;mix-blend-mode:multiply}' +
+            '.note{color:#92400e;font-size:10px}.u{color:#64748b;font-size:10px}tr{page-break-inside:avoid}' +
+            '.bottom{display:flex;justify-content:space-between;gap:16px;margin-top:14px}.meta{line-height:1.6}' +
+            'table.sum{border-collapse:collapse;min-width:300px}table.sum th{background:' + NAVY + ';color:#fff;padding:6px}table.sum td{border:1px solid ' + GOLD + ';padding:6px 10px}' +
+            'table.sum td:last-child{text-align:center}table.sum tr.grand td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
+            'table.ser{width:auto;min-width:420px;margin-top:12px}table.ser tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}table.ser tr.grh td{background:#e8eef8;font-weight:bold;color:' + NAVY + '}table.ser tr.gsub td{font-weight:bold;background:#f8fafc}' +
+            '.sign{margin-top:22px;line-height:1.5}.sign b{color:' + NAVY + '}.foot{text-align:center;color:#64748b;font-size:9px;margin-top:4px}';
+    }
+    function docTop() {
+        var logo = new URL('klil-logo-full.png', document.baseURI).href;
+        return '<div class="top"><div class="co"><b>' + esc(CO.name) + '</b><div>' + esc(CO.addr) + '<br>עוסק מורשה ומספר תיק במע"מ: ' + esc(CO.vat) + '<br>' + esc(CO.mail) + '</div></div>' +
+            '<div class="brand"><span class="gw">גולן</span><img class="logo" src="' + esc(logo) + '"></div></div><div class="gold"></div>';
+    }
+
     function buildHtml(ord) {
         var items = ord.items || [];
         var cust = null;
@@ -123,26 +147,10 @@
         var custPo = (window.KlilOrderApproval && ord.orderNumber) ? window.KlilOrderApproval.customerPo(ord.orderNumber) : '';
         var project = String(ord.clientLabel || '').trim(); if (project === 'לא צוין') project = '';
         var src = ord.supplierNotes && /QT-\d+/.test(ord.supplierNotes) ? 'הצעת מחיר ' + ord.supplierNotes.match(/QT-\d+/)[0] : '';
-        var logo = new URL('klil-logo-full.png', document.baseURI).href;
         var bc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(barcodeSvg(String(ord.orderNumber || '')));
-        var css = '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-            'body{font-family:Arial,Tahoma,sans-serif;direction:rtl;color:#1e293b;margin:0;font-size:12px}' +
-            '.top{display:flex;justify-content:space-between;align-items:flex-start}.co b{font-size:20px;color:' + NAVY + '}.co div{color:#475569;line-height:1.5}' +
-            '.brand{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:flex-end;gap:0;direction:rtl}.brand .gw{color:#EC8F56;font-family:\'Arial Black\',Heebo,Rubik,\'Segoe UI\',Tahoma,sans-serif;font-weight:900;letter-spacing:-0.5px;line-height:0.78;position:relative;z-index:10;white-space:nowrap;display:inline-block;font-size:18.55px;letter-spacing:-0.27px;margin:0 0 5.93px -13.48px;padding:2.16px 3.23px}.logo{height:62px;width:auto;display:block;flex-shrink:0;margin:0}.gold{height:3px;background:' + GOLD + ';margin:10px 0 12px}.gold.thin{height:2px;margin-top:18px}' +
-            '.to{display:flex;justify-content:space-between;margin-bottom:14px;line-height:1.5}.to .lbl{color:' + GOLD + ';font-weight:bold}.mut{color:#475569}' +
-            '.title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.title h1{margin:0;font-size:22px;color:' + NAVY + '}.title img{height:40px}' +
-            'table.lines{width:100%;border-collapse:collapse}table.lines th{background:' + NAVY + ';color:#fff;padding:6px 4px;font-size:11px}' +
-            'table.lines td{border:1px solid #cbd5e1;padding:5px 4px;text-align:center;font-size:11px;vertical-align:middle}table.lines tr.alt td{background:#f8fafc}' +
-            'td.sku{color:' + NAVY + ';font-weight:bold;white-space:nowrap}td.sku .grp{font-size:9px;color:#7a5a00;font-weight:bold;margin-top:2px}td.desc{text-align:right}td.img img{max-width:70px;max-height:40px;object-fit:contain;mix-blend-mode:multiply}' +
-            '.note{color:#92400e;font-size:10px}.u{color:#64748b;font-size:10px}tr{page-break-inside:avoid}' +
-            '.bottom{display:flex;justify-content:space-between;gap:16px;margin-top:14px}.meta{line-height:1.6}' +
-            'table.sum{border-collapse:collapse;min-width:300px}table.sum th{background:' + NAVY + ';color:#fff;padding:6px}table.sum td{border:1px solid ' + GOLD + ';padding:6px 10px}' +
-            'table.sum td:last-child{text-align:center}table.sum tr.grand td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}' +
-            'table.ser{width:auto;min-width:420px;margin-top:12px}table.ser tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + '}table.ser tr.grh td{background:#e8eef8;font-weight:bold;color:' + NAVY + '}table.ser tr.gsub td{font-weight:bold;background:#f8fafc}' +
-            '.sign{margin-top:22px;line-height:1.5}.sign b{color:' + NAVY + '}.foot{text-align:center;color:#64748b;font-size:9px;margin-top:4px}';
+        var css = docCss();
         return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + '</title>' + (window.klilScoreFontsLink || '') + '<style>' + css + '</style></head><body>' +
-            '<div class="top"><div class="co"><b>' + esc(CO.name) + '</b><div>' + esc(CO.addr) + '<br>עוסק מורשה ומספר תיק במע"מ: ' + esc(CO.vat) + '<br>' + esc(CO.mail) + '</div></div>' +
-            '<div class="brand"><span class="gw">גולן</span><img class="logo" src="' + esc(logo) + '"></div></div><div class="gold"></div>' +
+            docTop() +
             '<div class="to"><div><span class="lbl">לכבוד</span><br><b>' + esc(custName) + '</b>' + (addr ? '<br>' + esc(addr) : '') + (contact ? '<br>איש קשר: ' + esc(contact) : '') + '</div>' +
             '<div style="text-align:left"><span class="mut">תאריך ההזמנה:</span> <b>' + esc(dateText(ord.createdAt)) + '</b><br><span class="mut">תאריך הדפסה:</span> ' + dmy(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '</div></div>' +
             '<div class="title"><h1>' + (ord.__draftTitle ? esc(ord.__draftTitle) : 'אישור הזמנה ' + esc(ord.orderNumber)) + (window.KlilDivisions ? ' · ' + esc(window.KlilDivisions.docLabel(ord.items)) : '') + '</h1>' + (ord.__draftTitle ? '' : '<img src="' + bc + '">') + '</div>' +
@@ -157,6 +165,41 @@
             '<tr><td>מע"מ ' + esc(fin.vatRatePct) + '%</td><td>' + money(fin.vatAmount) + '</td></tr><tr class="grand"><td>סה"כ כולל מע"מ</td><td>' + money(fin.totalWithVat) + '</td></tr></table><div class="mut" style="font-size:11px;margin-top:4px;">המחיר משוער לפי משקל תאורטי, החיוב הסופי לפי משקל בפועל.</div></div></div>' +
             '<div class="sign">בברכה,<br><b>' + esc(CO.name) + '</b></div><div class="gold thin"></div><div class="foot">הופק באמצעות ' + (window.klilScoreLogo ? window.klilScoreLogo(16, { valign: 'baseline' }) : 'SCORE') + '</div></body></html>';
     }
+
+    // ---------- תעודת משלוח (31.12, יורם: "תעודת משלוח זה תעודה שאני חייב לצרף אותה לנהג", "כמובן בלי מחירים") ----------
+    // s: שורה מ-customer_shipments. הכמות והמשקל הם של היציאה הזאת, הפרטים מההזמנה
+    function buildShipNote(ord, s) {
+        ord = ord || {}; s = s || {};
+        var cust = null, oItems = ord.items || [], list = s.items || [], rows = '', tq = 0, tw = 0;
+        try { cust = getPricingCustomerForActiveOrder(ord); } catch (e) {}
+        var part = list.some(function (x) { var it = oItems[num(x.line)]; return it && num(it.qty) > num(x.qty); }) || oItems.some(function (it, i) { return num(it.qty) > 0 && !list.some(function (x) { return num(x.line) === i; }); });
+        list.forEach(function (x, i) {
+            var it = oItems[num(x.line)] || {}, src = Object.assign({}, it, { itemId: x.itemId || it.itemId, cat: x.cat || it.cat, desc: x.desc || it.desc });
+            var c = it.color || x.color || ord.defaultColor || 'ללא ציפוי', q = num(x.qty), w = num(x.weight); tq += q; tw += w;
+            try { if (window.KlilColors && window.KlilColors.label) c = window.KlilColors.label(c); } catch (e) {}
+            var sku = (typeof getProfileBarcodeCode === 'function') ? getProfileBarcodeCode(src.itemId, src.cat) : (src.cat || ''), img = itemImage(src);
+            rows += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td>' + (i + 1) + '</td><td class="sku">' + esc(sku) + (lineGrp(src) ? '<div class="grp">' + esc(lineGrp(src)) + '</div>' : '') + '</td>' +
+                '<td class="img">' + (img ? '<img src="' + esc(img) + '">' : '') + '</td><td class="desc">' + esc(src.desc || '') + (it.note ? '<div class="note">' + esc(it.note) + '</div>' : '') + '</td>' +
+                '<td>' + esc(c) + '</td><td>' + num(x.length || it.length || 6).toFixed(2) + '</td>' + (part ? '<td>' + num(it.qty) + '</td>' : '') + '<td>' + q + '</td><td>' + (w > 0 ? kg(w) : '—') + '</td></tr>';
+        });
+        if (s.total_weight != null) tw = num(s.total_weight);
+        var at = new Date(s.shipped_at || s.created_at || Date.now()), name = s.customer_name || ord.businessName || '', addr = ord.deliveryLocation || (cust && cust.deliveryLocation) || '';
+        var contact = cust ? [cust.contactName, cust.phone].filter(Boolean).join(', ') : '', project = String(ord.clientLabel || '').trim(); if (project === 'לא צוין') project = '';
+        var custPo = (window.KlilOrderApproval && ord.orderNumber) ? window.KlilOrderApproval.customerPo(ord.orderNumber) : '', no = s.shipment_number || '';
+        return '<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>תעודת משלוח ' + esc(no) + '</title>' + (window.klilScoreFontsLink || '') + '<style>' + docCss() +
+            'table.dn td{font-size:12px;padding:6px 4px}table.dn td.img img{max-width:90px;max-height:48px}table.dn tr.tot td{background:#fef9e7;font-weight:bold;color:' + NAVY + ';font-size:13px}' +
+            '.dsign{display:flex;gap:24px;margin-top:44px;page-break-inside:avoid}.dsign div{flex:1;border-top:1px solid #1e293b;padding-top:5px}.pbtn{margin:0 0 12px;padding:9px 18px;font-size:15px;font-family:inherit;background:' + NAVY + ';color:#fff;border:0;border-radius:8px;cursor:pointer}@media print{.pbtn{display:none}}</style></head><body>' +
+            '<button class="pbtn" onclick="window.print()">הדפס / שמור PDF</button>' + docTop() +
+            '<div class="to"><div><span class="lbl">אספקה לכבוד</span><br><b>' + esc(name) + '</b>' + (addr ? '<br>' + esc(addr) : '') + (contact ? '<br>איש קשר: ' + esc(contact) : '') + '</div>' +
+            '<div style="text-align:left"><span class="mut">תאריך:</span> <b>' + dmy(at) + ' ' + pad(at.getHours()) + ':' + pad(at.getMinutes()) + '</b><br><span class="mut">הזמנה:</span> <b>' + esc(ord.orderNumber || s.order_number || '') + '</b>' +
+            (custPo ? '<br><span class="mut">הזמנתכם:</span> ' + esc(custPo) : '') + (project ? '<br><span class="mut">פרויקט:</span> ' + esc(project) : '') + '</div></div>' +
+            '<div class="title"><h1>תעודת משלוח ' + esc(no) + (part ? ' · אספקה חלקית' : '') + '</h1></div>' +
+            '<table class="lines dn"><thead><tr><th>שורה</th><th>מק"ט</th><th>תמונה</th><th>תאור מוצר</th><th>צבע</th><th>אורך (מ\')</th>' + (part ? '<th>הוזמנו</th>' : '') + '<th>' + (part ? 'מוטות במשלוח' : 'כמות מוטות') + '</th><th>משקל</th></tr></thead><tbody>' + rows +
+            '<tr class="tot"><td colspan="' + (part ? 7 : 6) + '">סה"כ</td><td>' + tq + '</td><td>' + kg(tw) + '</td></tr></tbody></table>' +
+            '<div class="dsign"><div>שם הנהג</div><div>שם מלא של המקבל</div><div>תפקיד</div><div>חתימה</div></div>' +
+            '<div class="gold thin"></div><div class="foot">הופק באמצעות ' + (window.klilScoreLogo ? window.klilScoreLogo(16, { valign: 'baseline' }) : 'SCORE') + '</div></body></html>';
+    }
+    window.klilBuildShipNoteHtml = buildShipNote;
 
     window.klilBuildOrderPrintHtml = buildHtml;
     function lineGrp(it) { try { return (window.KlilDivisions && window.KlilDivisions.lineGroup) ? window.KlilDivisions.lineGroup(it) : ''; } catch (e) { return ''; } }
