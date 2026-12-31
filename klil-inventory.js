@@ -642,7 +642,8 @@
         html += '<div class="inv-actions">' +
             (hasRes ? '<button type="button" class="inv-btn green" onclick="window.switchMgrTab(\'purchase\')" title="סחורה נכנסת רק דרך קליטה של הזמנת רכש">🛒 רכש וקליטה</button>' : '<button type="button" class="inv-btn green" onclick="KlilInventory.open(\'receipt\')">📥 קבלת סחורה</button>') +
             '<button type="button" class="inv-btn purple" onclick="KlilInventory.open(\'to_painter\')" title="שליחה וקליטה מהמצבעה נעשות רק דרך תעודה, כדי שהמלאי לא ייספר פעמיים">🎨 מצבעות (תעודות)</button>' +
-            '<button type="button" class="inv-btn orange" onclick="KlilInventory.openIssue()">' + (hasRes ? '🚚 יציאה ללקוח' : '📤 ניפוק לפי הזמנה') + '</button>' +
+            // 31.12: היציאה ללקוח נפתחת במסך "משלוחים" ובתוך ההזמנה בלבד (פעולה אחת במקום אחד)
+            (hasRes ? '' : '<button type="button" class="inv-btn orange" onclick="KlilInventory.openIssue()">📤 ניפוק לפי הזמנה</button>') +
             '<button type="button" class="inv-btn" onclick="KlilInventory.open(\'adjust\')">🔢 ספירה / תיקון</button>' +
             '<button type="button" class="inv-btn gray' + (st.view === 'stock' ? ' active' : '') + '" onclick="KlilInventory.setView(\'stock\')">📋 מצב מלאי</button>' +
             '<button type="button" class="inv-btn gray' + (st.view === 'log' ? ' active' : '') + '" onclick="KlilInventory.setView(\'log\')">📜 יומן תנועות</button>' +

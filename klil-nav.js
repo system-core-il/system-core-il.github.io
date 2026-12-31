@@ -128,7 +128,7 @@
 
     // ---------- המסך שמוצג ----------
     // מסכים שהכפתור שלהם בתפריט פותח חלון: המסך עצמו הוא הרשימה שמתחתיו
-    var NORM = { ship: 'stock', 'po-new': 'po-open', 'banner-msgs': 'customers', announce: 'customers', count: 'stock', 'paint-new': 'paint-open', 'prof-missing': 'profiles' };
+    var NORM = { 'po-new': 'po-open', 'banner-msgs': 'customers', announce: 'customers', count: 'stock', 'paint-new': 'paint-open', 'prof-missing': 'profiles' };
     function navKey() { var s = window.KlilAdminNav && window.KlilAdminNav._state; var k = (s && s.current) || ''; return NORM[k] || k; }
     function scr() {
         var tab = curTab || '';
@@ -193,7 +193,7 @@
     function guessTab() {
         // לפני שנלחץ משהו: הלשונית שמוצגת עכשיו
         var ids = { customers: 'mgrTabCustomers', quotes: 'mgrTabQuotes', orders: 'mgrTabOrders', prices: 'mgrTabPrices', analytics: 'mgrTabAnalytics',
-            purchase: 'mgrTabPurchase', warehouse: 'mgrTabWarehouse', inventory: 'mgrTabInventory', paint: 'mgrTabPaint', list: 'mgrTabList', form: 'mgrTabForm', chat: 'mgrTabChat', admins: 'mgrTabAdmins' };
+            purchase: 'mgrTabPurchase', warehouse: 'mgrTabWarehouse', inventory: 'mgrTabInventory', paint: 'mgrTabPaint', ship: 'mgrTabShip', list: 'mgrTabList', form: 'mgrTabForm', chat: 'mgrTabChat', admins: 'mgrTabAdmins' };
         for (var t in ids) { var el = document.getElementById(ids[t]); if (el && el.style.display && el.style.display !== 'none') return t; }
         return '';
     }

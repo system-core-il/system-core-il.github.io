@@ -17,11 +17,8 @@
             { key: 'customers', label: 'לקוחות', tab: 'customers', badge: 'pendingCustomersTabBadge' },
             { key: 'quotes', label: 'הצעות מחיר', tab: 'quotes', badge: 'klilQuotesNavBadge' },
             { key: 'orders', label: 'הזמנות', tab: 'orders', badge: 'klilOrdersNavBadge' },
-            // 31.12 (יורם: "אני לוחץ ביטול, אני נמצא בתוך מצב מלאי"): החלון נפתח מעל המסך שבו הוא נמצא, בלי לעבור למלאי,
-            // וביטול או X משאירים אותו באותו מסך
-            { key: 'ship', label: 'משלוחים (יציאה ללקוח)', tab: 'inventory', overlay: true, sub: function () {
-                try { window.KlilInventory && window.KlilInventory.openIssue(); } catch (e) {}
-            } },
+            // 31.12 (יורם: "מה שאמור להופיע במשלוחים זה רק אם הוא מוכן להספקה"): מסך משלו, רשימת ההזמנות שמוכנות לאספקה (klil-ship.js)
+            { key: 'ship', label: 'משלוחים (יציאה ללקוח)', tab: 'ship', sub: function () { window.KlilShip && window.KlilShip.menu(); } },
             // 20.12 (יורם): כניסה אחת "מחירונים", ובתוכה בחירה בין פרגולות לסיסטמות (klil-prices-view.js)
             { key: 'prices', label: 'מחירונים', tab: 'prices' },
             { key: 'analytics', label: 'דוחות מכירה', tab: 'analytics' },
@@ -84,7 +81,7 @@
     ];
     // לשונית → מזהה הכפתור הישן שלה (בשביל נראות והרשאות)
     var TAB_BTN = { customers: 'mgrTabCustomersBtn', quotes: 'mgrTabQuotesBtn', orders: 'mgrTabOrdersBtn', prices: 'mgrTabPricesBtn',
-        analytics: 'mgrTabAnalyticsBtn', purchase: 'mgrTabPurchaseBtn', inventory: 'mgrTabInventoryBtn', warehouse: 'mgrTabWarehouseBtn', paint: 'mgrTabPaintBtn',
+        analytics: 'mgrTabAnalyticsBtn', purchase: 'mgrTabPurchaseBtn', inventory: 'mgrTabInventoryBtn', warehouse: 'mgrTabWarehouseBtn', paint: 'mgrTabPaintBtn', ship: 'mgrTabShipBtn',
         list: 'mgrTabListBtn', form: 'mgrTabFormBtn', chat: 'mgrTabChatBtn', admins: 'mgrTabAdminsBtn' };
 
     var st = { current: null, open: {}, closed: {}, switching: false };
@@ -449,12 +446,6 @@
     function go(key, pressed) {
         var f = findItem(key);
         if (!f) return;
-        if (f.item.overlay && st.current && findItem(st.current)) { // חלון מעל המסך הנוכחי: לא עוברים מסך, והסימון בתפריט נשאר
-            st.phoneOpen = ''; st.phoneShut = false;
-            if (f.item.sub) { try { f.item.sub(); } catch (e) {} }
-            render();
-            return;
-        }
         st.current = key;
         st.open[f.sec.key] = true; st.closed[f.sec.key] = false;
         st.phoneOpen = ''; st.phoneShut = false;
