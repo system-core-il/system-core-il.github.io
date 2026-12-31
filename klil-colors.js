@@ -65,6 +65,13 @@
         if (c.group === 'V60' && /^עץ (כהה|בהיר)$/.test(n)) return n + ', עץ יבוא';
         return n;
     }
+    // 31.12 (יורם: "אמרנו שאנחנו מחליפים את המילה צבע בגימור"): הגימור של מוטות במלאי, בעמודה אחת: "גולמי", או הצבע בנוסח האחיד
+    function finish(color, state) {
+        if (state === 'raw') return 'גולמי';
+        var c = String(color == null ? '' : color).trim();
+        if (!c || /^(גולמי|מיל ?פיניש|ללא ציפוי|ללא צבע|בלי צבע|mill( ?finish)?)$/i.test(c)) return 'גולמי';
+        return withColor(c);
+    }
     function label(color) { var c = find(color); return c ? labelOf(c) : String(color == null ? '' : color).replace(/^RAL\s*(?=\d)/i, ''); }
     // סדר קבוע: ללא ציפוי, צבעים לפי מספר, מטאלי, עץ, ואחר כך השאר
     var RANK = { A00: 0, A40: 1, A50_A70: 2, A60: 3, V60: 4, A01: 5, AN220: 6, ANOD: 6 };
@@ -202,6 +209,7 @@
         list: function () { return sortColors(colors.filter(function (c) { return c.pick !== false; })); },
         all: function () { return sortColors(colors); },
         label: label,
+        finish: finish,
         labelOf: labelOf,
         find: find,
         ofCode: ofCode,

@@ -458,6 +458,7 @@
     // הצבע במילים קודם, וקוד הספק אחריו, קטן
     function colorCell(c) {
         if (!c) return 'גולמי';
+        try { if (window.KlilColors && typeof window.KlilColors.finish === 'function') return esc(window.KlilColors.finish(c)); } catch (e) {}
         var name = ''; try { name = window.KlilColors.ofCode(c); } catch (e) {}
         return name ? esc(name) + ' <span class="d" dir="ltr">' + esc(c) + '</span>' : esc(c);
     }
@@ -497,11 +498,11 @@
         var root = document.getElementById('mgrTabInventory'); if (root) root.scrollTop = r.top;
     }
 
-    var COLS = [['פרופיל', 262], ['אורך', 54], ['צבע', 205], ['במחסן', 62], ['שמור', 56], ['פנוי', 62], ['במצבעה', 68], ['בדרך', 60], ['מדף', 150], ['ק״ג', 66]];
+    var COLS = [['פרופיל', 262], ['אורך', 54], ['גימור', 205], ['במחסן', 62], ['שמור', 56], ['פנוי', 62], ['במצבעה', 68], ['בדרך', 60], ['מדף', 150], ['ק״ג', 66]];
     var MIN_COLS = [['מינימום', 76], ['חסר להזמנה', 82]];
     // במחשב נייד עמודות המספרים נשארות ברוחב שלהן, והפרופיל, הצבע והמדף מתחלקים במה שנשאר (232 = התפריט, 40 = שוליים ופס גלילה)
     function colW(c, C) {
-        var W = { 'פרופיל': 1, 'צבע': 1, 'מדף': 1 }, fix = 0, flex = 0; if (!W[c[0]]) return c[1] + 'px';
+        var W = { 'פרופיל': 1, 'גימור': 1, 'מדף': 1 }, fix = 0, flex = 0; if (!W[c[0]]) return c[1] + 'px';
         C.forEach(function (x) { if (W[x[0]]) flex += x[1]; else fix += x[1]; });
         return 'min(' + c[1] + 'px,calc((100vw - ' + (232 + 40 + fix) + 'px) * ' + (c[1] / flex).toFixed(3) + '))';
     }
@@ -513,7 +514,7 @@
         g.shown.forEach(function (r, i) {
             var k = minKey(r.pid, r.len, r.color), link = function (v, t) { return v ? '<a role="button" tabindex="0" class="pl" title="' + t + '" onclick="KlilPurchase.profileStatus(\'' + esc(r.pid) + '\')">' + n0(v) + '</a>' : n0(0); };
             h += '<tr class="' + (i ? '' : 'first') + (k === st.mark ? ' mark' : '') + '"><td>' + (i ? '<span class="d">' + esc(g.p.sku || g.p.desc) + ' ' + (g.p.sku ? esc(g.p.desc) : '') + '</span>' : '<b>' + esc(g.p.sku || g.p.desc) + '</b> ' + (g.p.sku ? esc(g.p.desc) : '') + (g.off ? ' <span class="d">לא פעיל</span>' : '')) + '</td>' +
-                '<td data-l="אורך">' + fmtLen(r.len) + '</td><td data-l="צבע">' + colorCell(r.color) + '</td>' +
+                '<td data-l="אורך">' + fmtLen(r.len) + '</td><td data-l="גימור">' + colorCell(r.color) + '</td>' +
                 '<td data-l="במחסן">' + n0(r.on) + '</td><td data-l="שמור">' + link(r.res, 'לאיזו הזמנה זה שמור') + '</td><td data-l="פנוי">' + n0(r.free) + '</td>' +
                 '<td data-l="במצבעה">' + n0(r.paint) + '</td><td data-l="בדרך">' + link(r.way, 'באיזו הזמנת רכש ומתי זה מגיע') + '</td>' +
                 '<td data-l="מדף">' + shelfCell(r, k) + '</td><td data-l="ק״ג">' + (g.p.weight6 ? n0(Math.round(r.kg)) : '<span class="d">אין משקל</span>') + '</td>' +
@@ -540,7 +541,7 @@
         if (dk.length > 1) h += '<div class="bar">' + dk.map(function (d) { return '<button type="button" class="' + (st.div === d ? 'primary' : '') + '" onclick="KlilInventory._div(\'' + esc(d) + '\')">' + esc(divName(d)) + '</button>'; }).join('') + '</div>';
         h += '<div class="sum">' + fmt(t.on) + ' מוטות במחסן, מהם ' + fmt(t.res) + ' שמורים להזמנות ו-' + fmt(t.free) + ' פנויים. במצבעה ' + fmt(t.paint) + ', בדרך ' + fmt(t.way) + '. ' + fmt(Math.round(t.kg / 100) / 10) + ' טון במחסן.</div>';
         if (st.error) h += '<div class="sum">' + esc(st.error) + '</div>'; else if (st.loading && !st.loaded && !st.movements.length) h += '<div class="sum">טוען…</div>';
-        h += '<div class="bar find klil-stk-own"><input type="text" id="invSearch" placeholder="מק״ט, תיאור או צבע" value="' + esc(f.q) + '" oninput="KlilInventory.setFilter(\'q\',this.value)">' +
+        h += '<div class="bar find klil-stk-own"><input type="text" id="invSearch" placeholder="מק״ט, תיאור או גימור" value="' + esc(f.q) + '" oninput="KlilInventory.setFilter(\'q\',this.value)">' +
             (f.q ? '<button type="button" class="sm" onclick="KlilInventory.setFilter(\'q\',\'\')">נקה</button>' : '') +
             '<label class="ck"><input type="checkbox"' + (f.all ? ' checked' : '') + ' onchange="KlilInventory.setFilter(\'all\',this.checked)">גם פרופילים בלי מלאי</label>' +
             (minCols() ? '<label class="ck"><input type="checkbox"' + (f.onlyLow ? ' checked' : '') + ' onchange="KlilInventory.setFilter(\'onlyLow\',this.checked)">רק מה שחסר</label>' : '') +

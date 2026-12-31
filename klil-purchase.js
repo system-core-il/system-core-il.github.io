@@ -1568,8 +1568,10 @@
             (sc ? '' : ' placeholder="חסר קוד"') + ' onchange="KlilPurchase.item(' + i + ',\'supplier_color\',this.value)"' + dis + '>';
     }
     // 23.12 (יורם: "שזה יהיה אוטומטי"): בכל מסך של הזמנת רכש לחו"ל, ליד הצבע שלנו מופיע קוד הצבע של הספק
-    function colorWithSup(po, it, dflt) {
-        var base = esc(it.color || dflt || 'ללא ציפוי');
+    // 31.12: גימור בנוסח האחיד, למסכי המלאי
+    function fin(color, state) { try { if (window.KlilColors && typeof window.KlilColors.finish === 'function') return window.KlilColors.finish(color, state); } catch (e) {} return state === 'raw' || !color ? 'גולמי' : String(color); }
+    function colorWithSup(po, it, dflt, uni) {
+        var base = uni ? esc(fin(it.color)) : esc(it.color || dflt || 'ללא ציפוי');
         if (!po || po.po_type !== 'abroad' || isRawColor(it.color)) return base;
         var sc = supColorFor(po, it);
         if (sc) return base + ' · <span dir="ltr"><b>' + esc(sc) + '</b></span>';
@@ -2291,15 +2293,15 @@
         if (!st.availLoaded) return '<div class="empty">טוען מלאי…</div>';
         var q = st.q.trim().toLowerCase();
         var rows = st.avail.filter(function (a) {
-            return !q || [a.profile_id, a.profile_desc, a.color, STATE_LABEL[a.state]].join(' ').toLowerCase().indexOf(q) >= 0;
+            return !q || [a.profile_id, a.profile_desc, a.color, STATE_LABEL[a.state], fin(a.color, a.state)].join(' ').toLowerCase().indexOf(q) >= 0;
         }).sort(function (a, b) { return (parseFloat(a.profile_id) || 0) - (parseFloat(b.profile_id) || 0) || num(a.length_m) - num(b.length_m) || String(a.state).localeCompare(String(b.state)); });
         var tot = { on: 0, res: 0, free: 0 };
-        var h = '<div class="wrap kfit"><table><thead><tr><th>#</th><th>פרופיל</th><th>אורך</th><th>מצב</th><th>צבע</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>';
-        if (!rows.length) h += '<tr><td colspan="8" class="empty">אין מלאי שמתאים לחיפוש</td></tr>';
+        var h = '<div class="wrap kfit"><table><thead><tr><th>#</th><th>פרופיל</th><th>אורך</th><th>גימור</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>';
+        if (!rows.length) h += '<tr><td colspan="7" class="empty">אין מלאי שמתאים לחיפוש</td></tr>';
         rows.forEach(function (a) {
             if (a.state !== 'painter') { tot.on += num(a.on_hand); tot.res += num(a.reserved); tot.free += num(a.available); }
             h += '<tr><td>' + esc(a.profile_id) + '</td><td><b>' + esc(a.profile_desc || '') + '</b></td><td>' + fmt(a.length_m, 1) + ' מ׳</td>' +
-                '<td>' + esc(STATE_LABEL[a.state] || a.state) + '</td><td>' + esc(a.color || '') + '</td>' +
+                '<td>' + esc(fin(a.color, a.state)) + '</td>' +
                 '<td>' + fmt(a.on_hand, 0) + '</td><td class="' + (num(a.reserved) ? 'resv' : '') + '">' + (num(a.reserved) ? fmt(a.reserved, 0) : '–') + '</td>' +
                 '<td class="' + (num(a.available) < 0 ? 'neg' : 'free') + '">' + (a.state === 'painter' ? '<span class="muted">במצבעה</span>' : fmt(a.available, 0)) + '</td></tr>';
         });
@@ -2353,11 +2355,11 @@
         var th = function (k, label) { return '<th>' + (CF ? CF.head('incoming', k, label) : esc(label)) + '</th>'; };
         var tq = 0, tk = 0, ts = 0; rows.forEach(function (r) { tq += r.left; tk += r.kg; r.sea.forEach(function (c) { ts += c.qty; }); });
         var h = '<div class="muted" style="margin-bottom:6px">שורות פתוחות בהזמנות רכש' + (q ? ' שמתאימות לחיפוש' : '') + ': <b>' + rows.length + '</b>' + (cfOn ? ' (מוצגות ' + rows.length + ' מתוך ' + before + ', ' + (cfOn === 1 ? 'סינון אחד' : cfOn + ' סינונים') + ' · <a href="#" onclick="KlilColFilter.clearAll(\'incoming\');return false">נקה סינונים</a>)' : '') + ' · מוטות בדרך: <b>' + fmt(tq, 0) + '</b> · משקל: <b>' + fmt(tk, 1) + ' ק״ג</b>' + (ts ? ' · מתוכם בים: <b>' + fmt(ts, 0) + '</b>' : '') + '. אפשר לחפש לפי מק״ט, תיאור, צבע, הזמנה או לקוח.</div>';
-        h += '<div class="wrap kfit"><table><thead><tr>' + th('prof', 'פרופיל') + th('len', 'אורך') + th('color', 'צבע') + '<th>נותרו מוטות</th><th>ק״ג</th>' + th('po', 'הזמנת רכש') + th('status', 'סטטוס') + th('sup', 'ספק') + th('eta', 'צפוי') + th('sea', 'בים') + th('dest', 'ייעוד') + '</tr></thead><tbody>';
+        h += '<div class="wrap kfit"><table><thead><tr>' + th('prof', 'פרופיל') + th('len', 'אורך') + th('color', 'גימור') + '<th>נותרו מוטות</th><th>ק״ג</th>' + th('po', 'הזמנת רכש') + th('status', 'סטטוס') + th('sup', 'ספק') + th('eta', 'צפוי') + th('sea', 'בים') + th('dest', 'ייעוד') + '</tr></thead><tbody>';
         if (!rows.length) h += '<tr><td colspan="11" class="empty">' + (all.length ? 'אין שורות בדרך שמתאימות לחיפוש או לסינון' : 'אין כרגע סחורה בדרך') + '</td></tr>';
         rows.forEach(function (r) {
             var po = r.po, it = r.it, late = isLate(po);
-            h += '<tr><td><b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.desc || '') + '</div></td><td>' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td>' + colorWithSup(po, it, 'גולמי') + '</td>' +
+            h += '<tr><td><b>' + esc(it.cat || it.itemId) + '</b><div class="muted">' + esc(it.desc || '') + '</div></td><td>' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td>' + colorWithSup(po, it, 'גולמי', true) + '</td>' +
                 '<td><b>' + fmt(r.left, 0) + '</b>' + (num(it.qty) > r.left ? '<div class="muted">מתוך ' + fmt(it.qty, 0) + '</div>' : '') + '</td><td>' + (r.kg > 0 ? fmt(r.kg, 1) : '—') + '</td>' +
                 '<td><a href="#" onclick="KlilPurchase.editPo(\'' + jsq(po.po_number) + '\');return false">' + esc(po.po_number) + '</a></td><td>' + badge(poShown(po)) + '</td><td>' + esc(po.supplier_name || '') + '</td>' +
                 '<td class="' + (late ? 'late' : '') + '">' + esc(dShort(po.expected_date) || '—') + (late ? '<div class="late">באיחור</div>' : '') + '</td>' +
@@ -2417,18 +2419,18 @@
             '<span>בדרך: <b>' + fmt(tIn, 0) + '</b> (בים ' + fmt(tSea, 0) + ', אצל הספק ' + fmt(tIn - tSea, 0) + ')</span></div>';
         h += '<h4>מלאי עכשיו</h4>';
         if (!av.length) h += '<div class="muted">אין מלאי של הפרופיל הזה.</div>';
-        else h += '<div class="kfit"><table><thead><tr><th>אורך</th><th>מצב</th><th>צבע</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>' + av.map(function (a) {
-            return '<tr><td>' + fmt(a.length_m, 1) + ' מ׳</td><td>' + esc(STATE_LABEL[a.state] || a.state) + '</td><td>' + esc(a.color || '') + '</td><td>' + fmt(a.on_hand, 0) + '</td><td>' + (num(a.reserved) ? fmt(a.reserved, 0) : '–') + '</td><td>' + (a.state === 'painter' ? '<span class="muted">במצבעה</span>' : fmt(a.available, 0)) + '</td></tr>';
+        else h += '<div class="kfit"><table><thead><tr><th>אורך</th><th>גימור</th><th>במחסן</th><th>שמור</th><th>פנוי</th></tr></thead><tbody>' + av.map(function (a) {
+            return '<tr><td>' + fmt(a.length_m, 1) + ' מ׳</td><td>' + esc(fin(a.color, a.state)) + '</td><td>' + fmt(a.on_hand, 0) + '</td><td>' + (num(a.reserved) ? fmt(a.reserved, 0) : '–') + '</td><td>' + (a.state === 'painter' ? '<span class="muted">במצבעה</span>' : fmt(a.available, 0)) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
         var res = (st.reservations || []).filter(function (r) { return String(r.profile_id) === id && r.status === 'פעיל'; });
-        if (res.length) h += '<h4>שמור להזמנות לקוח</h4><div class="kfit"><table><thead><tr><th>הזמנה</th><th>אורך</th><th>צבע</th><th>כמות</th><th>מקור</th></tr></thead><tbody>' + res.map(function (r) {
-            return '<tr><td>' + esc(r.order_number || '') + '</td><td>' + fmt(r.length_m, 1) + ' מ׳</td><td>' + esc(r.color || '') + '</td><td><b>' + fmt(r.qty, 0) + '</b></td><td>' + esc(r.source_ref || '') + '</td></tr>';
+        if (res.length) h += '<h4>שמור להזמנות לקוח</h4><div class="kfit"><table><thead><tr><th>הזמנה</th><th>אורך</th><th>גימור</th><th>כמות</th><th>מקור</th></tr></thead><tbody>' + res.map(function (r) {
+            return '<tr><td>' + esc(r.order_number || '') + '</td><td>' + fmt(r.length_m, 1) + ' מ׳</td><td>' + esc(fin(r.color, r.state)) + '</td><td><b>' + fmt(r.qty, 0) + '</b></td><td>' + esc(r.source_ref || '') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
         // בדרך: לכל שורת הזמנה, מה בים לפי קונטיינר ומה עוד אצל הספק
         h += '<h4>בדרך</h4>';
         if (!inc.length) h += '<div class="muted">אין כרגע סחורה בדרך לפרופיל הזה.</div>';
         else {
-            h += '<div class="kfit"><table><thead><tr><th>הזמנת רכש</th><th>סטטוס</th><th>ספק</th><th>ייעוד</th><th>אורך</th><th>צבע</th><th>איפה</th><th>מוטות</th><th>ק״ג</th><th>מגיע</th></tr></thead><tbody>';
+            h += '<div class="kfit"><table><thead><tr><th>הזמנת רכש</th><th>סטטוס</th><th>ספק</th><th>ייעוד</th><th>אורך</th><th>גימור</th><th>איפה</th><th>מוטות</th><th>ק״ג</th><th>מגיע</th></tr></thead><tbody>';
             inc.forEach(function (r) {
                 var po = r.po, it = r.it, kgBar = r.left > 0 ? r.kg / r.left : 0, parts = [], seaT = 0;
                 r.sea.forEach(function (x) { seaT += x.qty; parts.push({ cls: 'sea', where: '🚢 בים · <span style="direction:ltr;display:inline-block">' + esc(x.container) + '</span>', q: x.qty, eta: x.eta ? dShort(x.eta) : '—' }); });
@@ -2438,7 +2440,7 @@
                     h += '<tr class="' + p.cls + '">' + '<td><a href="#" onclick="KlilPurchase.profileStatusClose();KlilPurchase.editPo(\'' + jsq(po.po_number) + '\');return false">' + esc(po.po_number) + '</a></td>' +
                         '<td>' + badge(poShown(po)) + '</td><td>' + esc(po.supplier_name || '') + '</td>' +
                         '<td>' + (po.customer_order_number ? 'ללקוח · ' + esc(po.customer_order_number) : 'למלאי') + '</td>' +
-                        '<td>' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td>' + colorWithSup(po, it, 'גולמי') + '</td>' +
+                        '<td>' + fmt(num(it.length) || 6, 2) + ' מ׳</td><td>' + colorWithSup(po, it, 'גולמי', true) + '</td>' +
                         '<td>' + p.where + '</td><td><b>' + fmt(p.q, 0) + '</b></td><td>' + (kgBar > 0 ? fmt(kgBar * p.q, 1) : '—') + '</td><td>' + esc(p.eta) + '</td></tr>';
                 });
             });
@@ -2499,11 +2501,11 @@
     })();
     function resTable(list, showOrder) {
         if (!list.length) return '<div class="empty">אין שמירות</div>';
-        var h = '<div class="wrap' + (showOrder ? ' kfit' : '') + '"><table><thead><tr>' + (showOrder ? '<th>הזמנה</th>' : '') + '<th>פרופיל</th><th>אורך</th><th>מצב</th><th>צבע</th><th>כמות</th><th>מקור</th><th>סטטוס</th><th></th></tr></thead><tbody>';
+        var h = '<div class="wrap' + (showOrder ? ' kfit' : '') + '"><table><thead><tr>' + (showOrder ? '<th>הזמנה</th>' : '') + '<th>פרופיל</th><th>אורך</th><th>גימור</th><th>כמות</th><th>מקור</th><th>סטטוס</th><th></th></tr></thead><tbody>';
         list.forEach(function (r) {
             h += '<tr>' + (showOrder ? '<td>' + esc(r.order_number) + '</td>' : '') +
                 '<td><b>' + esc(r.profile_id) + '</b> <span class="muted">' + esc(r.profile_desc || '') + '</span></td><td>' + fmt(r.length_m, 1) + ' מ׳</td>' +
-                '<td>' + esc(STATE_LABEL[r.state] || r.state) + '</td><td>' + esc(r.color || '') + '</td><td><b>' + fmt(r.qty, 0) + '</b></td>' +
+                '<td>' + esc(fin(r.color, r.state)) + '</td><td><b>' + fmt(r.qty, 0) + '</b></td>' +
                 '<td>' + esc(r.source_ref || '') + '</td><td>' + badge(r.status) + '</td>' +
                 '<td>' + (r.status === 'פעיל' ? '<button class="u-btn sm del" onclick="KlilPurchase.release(' + Number(r.id) + ')">שחרר</button>' : '') + '</td></tr>';
         });

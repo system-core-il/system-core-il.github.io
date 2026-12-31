@@ -130,13 +130,14 @@
     function planState(p) { if (saved(p.id)) return 'ok'; var d = dims(p); return d && d.sure ? 'sug' : 'ask'; }
     var STATES = { ok: 'מאושר', sug: 'הצעה, מחושב לבד', ask: 'מחכה לתשובה' };
     function barKg(p, len) { return p.w6 * num(len) / 6; }
-    function stateText(st, color) { return st === 'raw' ? 'גולמי' : 'צבוע' + (color ? ' ' + colorText(color) : ''); }
+    // 31.12 (יורם): "גימור" במקום "מצב": גולמי, או הצבע בנוסח האחיד, בלי המילה "צבוע" לפניו
+    function stateText(st, color) { return st === 'raw' ? 'גולמי' : (color ? colorText(color) : 'צבוע'); }
     // ליד קוד צבע של ספק מופיע גם הצבע עצמו (29.12)
     function colorText(c) { try { return window.KlilColors.withColor(c); } catch (e) { return c; } }
     // הצבע של סחורה שעל מדף, במילים (יורם 29.12: "הוא לא אומר לי באיזה צבע זה על המדף, אם זה במיל פיניש... או אם זה בצבע")
     function tone(b) { return b.state === 'raw' ? 'מיל פיניש' : colorText(b.color) || 'צבוע'; }
     // חיפוש: כל המילים צריכות להיות בפרופיל או בצבע של אותה שורה. חיפוש לפי צבע מביא רק את השורות בצבע הזה, ולא את כל הצבעים של הפרופיל (יורם 29.12)
-    function rowHit(b, q) { var p = prof(b.pid), t = (pName(p) + ' ' + p.desc + ' ' + p.id + ' ' + stateText(b.state, b.color) + (b.state === 'raw' ? ' מיל פיניש מילפיניש ללא ציפוי' : '')).toLowerCase(); return t.indexOf(q) >= 0 || q.split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); }
+    function rowHit(b, q) { var p = prof(b.pid), t = (pName(p) + ' ' + p.desc + ' ' + p.id + ' ' + stateText(b.state, b.color) + (b.state === 'raw' ? ' מיל פיניש מילפיניש ללא ציפוי' : ' צבוע')).toLowerCase(); return t.indexOf(q) >= 0 || q.split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); }
     function lenText(l) { return fmt(l) + ' מ׳'; }
 
     // ---------- ברקוד של פרופיל: Code 128 של המק״ט. המק״ט נעול, ולכן הברקוד קבוע ----------
@@ -610,7 +611,7 @@
         var h = '';
         if (dk.length > 1) h += '<div class="bar seg">' + dk.map(function (d) { return '<button type="button" class="sm ' + (S.div === d ? 'primary' : '') + '" onclick="KlilWarehouse.set(\'div\',\'' + esc(d) + '\')">' + esc(divName(d)) + '</button>'; }).join('') + '</div>';
         h += '<div class="sub">' + fmt(tot) + ' מוטות במחסן, מהם ' + fmt(un) + ' ללא מיקום.' + (X.leaves.length ? '' : ' <a role="button" tabindex="0" class="pl" onclick="KlilAdminNav.go(\'wh-build\')">לבניית המחסן</a>') + '</div>';
-        h += find('whPq', 'pq', 'מק״ט, תיאור או צבע', '<label class="ck"><input type="checkbox" id="whUn" ' + (S.unplacedOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'unplacedOnly\',this.checked)">רק ללא מיקום</label>');
+        h += find('whPq', 'pq', 'מק״ט, תיאור או גימור', '<label class="ck"><input type="checkbox" id="whUn" ' + (S.unplacedOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'unplacedOnly\',this.checked)">רק ללא מיקום</label>');
         if (!list.length) return h + '<div class="box">לא נמצאו פרופילים.</div>';
         var cols = X.cols, den = DEN;
         h += table([['פרופיל', d3(186, 160, 152)], !DEN && ['ברקוד', 132]].concat(placeHead()), 'whBody') + '</tbody></table>';
@@ -620,7 +621,7 @@
     // כל המקומות של פרופיל אחד
     // השם הארוך ביותר בסוג המקום הזה, כדי שגם מתחת לכותרת לא תישבר מילה
     function longName(c) { var t = ''; S.places.forEach(function (p) { if (p.kind === c) String(p.name).split(/\s+/).forEach(function (w) { if (w.length > t.length && w.length < 13) t = w; }); }); return t ? ['<span>' + esc(t) + '</span>'] : []; }
-    function placeHead() { return [['אורך', d3(52, 48), [LEN]], ['מצב', d3(124, 98, 92), [TONE]]].concat(DEN > 1 && X.cols.length ? [['מקום', 96]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 65), longName(c)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52), [QTY]], ['', d3(158, 104), [BTN.move, BTN.plan]]]); }
+    function placeHead() { return [['אורך', d3(52, 48), [LEN]], ['גימור', d3(124, 98, 92), [TONE]]].concat(DEN > 1 && X.cols.length ? [['מקום', 96]] : X.cols.length || X.sided ? X.cols.map(function (c) { return [c, d3(68, 65), longName(c)]; }) : [['מקום', 130]], [X.sided && ['צד', 38], ['מוטות', d3(54, 52), [QTY]], ['', d3(158, 104), [BTN.move, BTN.plan]]]); }
     function groupRows(g) {
         var out = '', first = true, cols = X.cols, one = S.prod === g.p.id;
         g.b.sort(function (a, b) { return a.len - b.len || nat(a.state, b.state) * -1 || nat(a.color, b.color); }).forEach(function (b) {
@@ -629,7 +630,7 @@
             rows.forEach(function (o, i) {
                 var act = '', mid;
                 out += '<tr class="' + (first ? 'first' : '') + '"' + (o.un ? '' : ' data-at="' + o.pl.id + '" data-pid="' + esc(b.pid) + '" data-c="' + esc(tone(b)) + '"') + '>' + (one ? '' : '<td' + (first ? '' : ' class="d"') + '>' + (first ? '<b>' + esc(pName(g.p)) + '</b> ' : esc(pName(g.p)) + ' ') + '<span class="d">' + esc(g.p.desc) + '</span>' + (DEN ? '<div>' : '</td><td' + (first ? '' : ' class="e"') + '>') + (first ? barcode(g.p, '26px', '1px') || '<span class="d">אין מק״ט</span>' : '') + (DEN ? '</div>' : '') + '</td>') +
-                    '<td data-l="אורך">' + lenText(b.len) + '</td><td data-l="מצב">' + esc(stateText(b.state, b.color)) + '</td>';
+                    '<td data-l="אורך">' + lenText(b.len) + '</td><td data-l="גימור">' + esc(stateText(b.state, b.color)) + '</td>';
                 if (o.un) {
                     var t = b.un > 0 ? 'ללא מיקום' : b.placed > 0 ? 'במקומות רשומים ' + fmt(-b.un) + ' יותר ממה שיש במלאי. צריך להוריד אותם מהמדף שממנו יצאו' : 'יתרה שלילית במלאי. צריך ספירה';
                     mid = '<td colspan="' + ((DEN > 1 ? 1 : cols.length) + (X.sided ? 1 : 0) || 1) + '">' + t + '</td>';
@@ -675,7 +676,7 @@
         });
         var full = X.leaves.filter(function (p) { return (X.at[p.id] || []).length; }).length;
         var h = '<div class="sub">' + fmt(X.leaves.length) + ' ' + many(X.leaves) + ', ' + fmt(full) + ' עם סחורה, ' + fmt(X.leaves.length - full) + ' ריקים.</div>' +
-            find('whQ', 'q', 'קנטיליבר 3 מדף 12, מק״ט או צבע', '<label class="ck"><input type="checkbox" id="whEm" ' + (S.emptyOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'emptyOnly\',this.checked)">רק ריקים</label>');
+            find('whQ', 'q', 'קנטיליבר 3 מדף 12, מק״ט או גימור', '<label class="ck"><input type="checkbox" id="whEm" ' + (S.emptyOnly ? 'checked' : '') + ' onchange="KlilWarehouse.set(\'emptyOnly\',this.checked)">רק ריקים</label>');
         if (shutN) h += '<div class="sub">' + fmt(shutN) + ' מקומות ריקים לא מוצעים: ' + esc(Object.keys(shut).map(function (k) { return pathText(shut[k]) + (shut[k].note ? ' (' + shut[k].note + ')' : ''); }).join(', ')) + '.</div>';
         if (!list.length) return h + '<div class="box">לא נמצאו מקומות.</div>';
         h += table((DEN > 1 ? [['מקום', 104]] : X.cols.map(function (c) { return [c, d3(72, 62), longName(c)]; })).concat([['מה יש', d3(230, 170, 150)], ['משקל', d3(205, 130, 120)], ['נפח', d3(200, 130, 110)], ['', 62, [BTN.open]]]), 'whBody') + '</tbody></table>';
@@ -697,10 +698,10 @@
         if (p.shut) h += '<div class="d">לא מוצע כמקום ריק: ' + esc(p.shut.note || label(p.shut)) + '</div>';
         h += '</div><div class="bar"><button type="button" class="primary" onclick="KlilWarehouse.put()">שים כאן סחורה</button></div>';
         if (!o.rows.length) return h + '<div class="box">המקום ריק.</div>';
-        h += table([['פרופיל', d3(260, 180, 150)], ['אורך', d3(60, 50), [LEN]], ['מצב', d3(120, 100, 92), [TONE]], X.sided && ['צד', 38], ['מוטות', d3(65, 54), [QTY]], ['משקל (ק״ג)', d3(85, 66)], ['', d3(175, 112), [BTN.move, BTN.stick]]]);
+        h += table([['פרופיל', d3(260, 180, 150)], ['אורך', d3(60, 50), [LEN]], ['גימור', d3(120, 100, 92), [TONE]], X.sided && ['צד', 38], ['מוטות', d3(65, 54), [QTY]], ['משקל (ק״ג)', d3(85, 66)], ['', d3(175, 112), [BTN.move, BTN.stick]]]);
         o.rows.slice().sort(function (a, b) { return a.side - b.side || nat(pName(prof(a.b.pid)), pName(prof(b.b.pid))); }).forEach(function (r) {
             var pr = prof(r.b.pid), aim = S.aim && S.aim.place === p.id && S.aim.pid === r.b.pid && (S.aim.c === undefined || S.aim.c === tone(r.b));
-            h += '<tr' + (aim ? ' class="at"' : '') + '><td><b>' + esc(pName(pr)) + '</b> <span class="d">' + esc(pr.desc) + '</span></td><td data-l="אורך">' + lenText(r.b.len) + '</td><td data-l="מצב">' + esc(stateText(r.b.state, r.b.color)) + '</td>' +
+            h += '<tr' + (aim ? ' class="at"' : '') + '><td><b>' + esc(pName(pr)) + '</b> <span class="d">' + esc(pr.desc) + '</span></td><td data-l="אורך">' + lenText(r.b.len) + '</td><td data-l="גימור">' + esc(stateText(r.b.state, r.b.color)) + '</td>' +
                 sideCell(p, r.side) + '<td data-l="מוטות">' + fmt(r.qty) + '</td><td data-l="משקל">' + (pr.w6 ? fmt(r.qty * barKg(pr, r.b.len), 0) : 'אין משקל') + '</td>' +
                 '<td class="act"><button type="button" class="sm" onclick="KlilWarehouse.move(\'' + jsq(r.b.key) + '\',' + p.id + ',' + r.side + ')">העבר</button>' + (pr.code ? '<button type="button" class="sm" onclick="KlilWarehouse.sticker(\'' + jsq(r.b.pid) + '\')">הדפס מדבקה</button>' : '') + '</td></tr>';
         });
@@ -1383,10 +1384,10 @@
             h += '</tbody></table><div class="bar" style="margin-top:8px"><button type="button" id="whCtF" onclick="KlilWarehouse.ct(\'fs\')">שמור גודל חבילה</button><span class="d">ממלאים פעם אחת לכל פרופיל, ואסקור זוכר.</span></div>';
         }
         if (d.items.some(function (it) { return it.rec.lines.length || it.done || it.rec.why !== 'bundle'; })) {
-            h += '<h4>ההמלצה של אסקור</h4>' + table([['פרופיל', 230], ['אורך', 60], ['צבע', 124], ['כמה', 150], ['לאן', 270], ['', R ? 120 : 70]]);
+            h += '<h4>ההמלצה של אסקור</h4>' + table([['פרופיל', 230], ['אורך', 60], ['גימור', 124], ['כמה', 150], ['לאן', 270], ['', R ? 120 : 70]]);
             d.items.forEach(function (it, i) {
                 if (it.rec.why === 'bundle' && !it.done) return;
-                var p = prof(it.pid), b = it.rec.b, head = function (first) { return '<tr' + (first ? ' class="first"' : '') + '><td' + (first ? '' : ' class="e"') + '>' + (first ? '<b>' + esc(pName(p)) + '</b> ' + esc(p.desc) + (it.per && b && it.per !== b.bars ? '<div class="d">ברשימת האריזה ' + fmt(it.per) + ' בחבילה, באסקור רשום ' + fmt(b.bars) + '</div>' : '') : '') + '</td><td data-l="אורך"' + (first ? '' : ' class="e"') + '>' + (first ? lenText(it.len) : '') + '</td><td data-l="צבע"' + (first ? '' : ' class="e"') + '>' + (first ? esc(colorText(it.color) || 'גולמי') : '') + '</td>'; }, s = 0;
+                var p = prof(it.pid), b = it.rec.b, head = function (first) { return '<tr' + (first ? ' class="first"' : '') + '><td' + (first ? '' : ' class="e"') + '>' + (first ? '<b>' + esc(pName(p)) + '</b> ' + esc(p.desc) + (it.per && b && it.per !== b.bars ? '<div class="d">ברשימת האריזה ' + fmt(it.per) + ' בחבילה, באסקור רשום ' + fmt(b.bars) + '</div>' : '') : '') + '</td><td data-l="אורך"' + (first ? '' : ' class="e"') + '>' + (first ? lenText(it.len) : '') + '</td><td data-l="גימור"' + (first ? '' : ' class="e"') + '>' + (first ? esc(colorText(it.color) || 'גולמי') : '') + '</td>'; }, s = 0;
                 it.rec.lines.forEach(function (l, j) {
                     s += num(l.qty); var t = l.place && X.by[l.place], n = [], ed = d.ed && d.ed[0] === it && d.ed[1] === j;
                     if (!it.done && t) {
@@ -1461,7 +1462,7 @@
             it.rec.lines.forEach(function (l) { s += num(l.qty); one(num(l.qty), l.place ? esc(pathText(X.by[l.place])) : ''); }); if (!it.done && it.qty - s > 0) one(r2(it.qty - s), b ? 'אין מדף מתאים' : 'חסר גודל חבילה');
         });
         w.document.write('<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"><title>איפה לשים ' + esc(d.title) + '</title><style>@page{size:A4 landscape;margin:10mm}body{margin:0;font-family:Arial,sans-serif;color:#1f2d3d;font-size:10.5pt}.t{display:flex;justify-content:space-between;align-items:center;margin-bottom:4mm}h1{font-size:16pt;color:#002060;margin:0}table{border-collapse:collapse;width:100%}thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #b9c6d6;padding:1.6mm 2mm;text-align:right}th{background:#eef3f9;color:#002060;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><div class="t"><h1>איפה לשים · ' + esc(d.title) + '</h1>' + logo + '</div><table><thead><tr>' +
-            ['פרופיל', 'אורך', 'צבע', 'חבילות', 'מוטות', 'לאן', 'מדף בפועל'].map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></body></html>');
+            ['פרופיל', 'אורך', 'גימור', 'חבילות', 'מוטות', 'לאן', 'מדף בפועל'].map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></body></html>');
         w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 700);
     }
     // בחירת מקום שלב אחרי שלב: מחסן, קנטיליבר, מדף
@@ -1524,7 +1525,7 @@
         h += '<div class="box"><b>' + esc(pName(p0)) + '</b> ' + esc(p0.desc) + (b.isNew ? '' : ', ' + lenText(b.len) + ', ' + esc(stateText(b.state, b.color)) + '<div class="d">ללא מיקום: ' + fmt(d.have) + ' מוטות</div>') + '</div>';
         if (un.length && !(d.other && d.src)) h += '<div class="grid"><label class="wide">מאיפה הסחורה<select id="whSrc" onchange="KlilWarehouse.mv(\'src\',this.value)">' + un.map(function (x) { return '<option value="' + esc(x.key) + '"' + (d.src === x.key ? ' selected' : '') + '>' + esc('כבר במלאי, ללא מיקום: ' + lenText(x.len) + ', ' + stateText(x.state, x.color) + ', ' + fmt(x.un) + ' מוטות') + '</option>'; }).join('') + '<option value=""' + (d.src ? '' : ' selected') + '>סחורה חדשה, נוספת עכשיו למלאי</option></select></label></div>';
         if (b.isNew) h += '<div class="grid"><label>אורך<select id="whNl" onchange="KlilWarehouse.mv(\'len\',this.value)">' + lensOf(b.pid).map(function (l) { return '<option value="' + l + '"' + (l === b.len ? ' selected' : '') + '>' + lenText(l) + '</option>'; }).join('') + '</select></label>' +
-            '<label>צבע<select id="whNc" onchange="KlilWarehouse.mv(\'col\',this.value)"><option value="">גולמי</option>' + colorsOf(b.pid).map(function (c) { return '<option value="' + esc(c) + '"' + (c === b.color ? ' selected' : '') + '>' + esc(colorText(c)) + '</option>'; }).join('') + '</select></label></div>';
+            '<label>גימור<select id="whNc" onchange="KlilWarehouse.mv(\'col\',this.value)"><option value="">גולמי</option>' + colorsOf(b.pid).map(function (c) { return '<option value="' + esc(c) + '"' + (c === b.color ? ' selected' : '') + '>' + esc(colorText(c)) + '</option>'; }).join('') + '</select></label></div>';
         return h;
     }
     function openMove(d) { var k = kidsOf(0); if (!d.put) while (k.length === 1 && !holds(k[0])) { d.pick = k[0].id; k = kidsOf(d.pick); } d.always = true; d.qty = d.have || ''; openDlg(d, ''); drawMove(); }
