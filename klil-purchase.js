@@ -2830,7 +2830,8 @@
         injectCss();
         if (!el) {
             el = document.createElement('div'); el.id = 'klilPurDlg';
-            el.onclick = function (e) { if (e.target === el && !st.busy && queueCloseOk()) { st.dlg = null; renderDlg(); } };
+            // 31.12 (יורם: "החלון נסגר... פתאום נסגר לי"): חלון היציאה ללקוח נסגר רק ב-X או ב"ביטול", לא בלחיצה מחוץ לחלון
+            el.onclick = function (e) { if (e.target === el && !st.busy && !(st.dlg && st.dlg.kind === 'ship') && queueCloseOk()) { st.dlg = null; renderDlg(); } };
             document.body.appendChild(el);
         }
         var k = st.dlg.kind;
