@@ -203,6 +203,9 @@
         if (!pop) return; var r = pop.e.getBoundingClientRect(), h = Math.min(9, Math.max(1, pop.list.length)) * rowH(pop.k) + 2, V = window.visualViewport, under = (V ? V.height + V.offsetTop : window.innerHeight) - r.bottom - 8, over = r.top - 8, up = under < h && over > under, w = Math.min(Math.max(r.width, 150), window.innerWidth - 16);
         h = Math.min(h, up ? over : under); pop.el.style.cssText = '--r:' + rowH(pop.k) + 'px;width:' + w + 'px;max-height:' + h + 'px;left:' + Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px;' + (up ? 'bottom:' + (window.innerHeight - r.top + 2) + 'px' : 'top:' + (r.bottom + 2) + 'px');
     }
+    // המקלדת של הטלפון נפתחת או שגוללים: הרשימה נשארת צמודה לתיבה
+    function follow() { if (!pop) return; if (!pop.e.isConnected) { shutPop(); return; } var r = pop.e.getBoundingClientRect(); if (r.bottom < 0 || r.top > window.innerHeight) shutPop(); else place(); }
+    window.addEventListener('resize', follow); if (window.visualViewport) window.visualViewport.addEventListener('resize', follow);
     function mark() { if (!pop) return; pop.el.querySelectorAll('.o').forEach(function (x, i) { x.classList.toggle('on', i === pop.i); }); var o = pop.el.querySelector('.on'); if (o) { var t = o.offsetTop, el = pop.el, R = o.offsetHeight; if (t < el.scrollTop) el.scrollTop = t; else if (t + R > el.scrollTop + el.clientHeight) el.scrollTop = t + R - el.clientHeight; } }
     function shutPop() { if (!pop) return; var p = pop; pop = null; p.el.remove(); p.e.setAttribute('aria-expanded', 'false'); }
     function pick(i) { if (!pop) return; var o = pop.list[i], p = pop; if (!o) return; shutPop(); F[p.k].set(p.l, o); again = ''; say(''); if (p.k === 'per' || p.k === 'day') return; paint(); try { p.e.setSelectionRange(0, 0); } catch (x) {} next(p.e); }
@@ -283,7 +286,7 @@
             else if (e.key === 'Escape' && pop) { e.preventDefault(); e.stopPropagation(); shutPop(); f.value = F[f.dataset.k].text(line(f.dataset.l)); }
         });
         d.addEventListener('wheel', function (e) { if (e.target.classList.contains('ct-q') && e.target === document.activeElement) e.target.blur(); }, { passive: true });
-        d.querySelector('.dlg-b').addEventListener('scroll', shutPop); window.addEventListener('resize', shutPop);
+        d.querySelector('.dlg-b').addEventListener('scroll', follow);
     }
     var WHY = { not_found: 'השורה לא נמצאה.', place_not_found: 'המקום הזה כבר לא קיים. בחר מקום אחר.', pick_inner_place: 'צריך לבחור מדף.', profile_not_found: 'הפרופיל לא נמצא.', not_open: 'אין עכשיו ספירה פתוחה.', already_open: 'כבר יש ספירה פתוחה.', not_manager: 'רק מנהל יכול לעשות את זה.', bad_date: 'התאריך לא מתאים.', bad_input: 'אחד הפרטים לא תקין.',
         reason_required: 'כתוב סיבה לעריכה.', no_change: 'לא השתנה כלום.', name_required: 'כתוב שם פרטי ושם משפחה.', role_required: 'כתוב תפקיד.', changed: 'השורה השתנתה בינתיים. בדוק אותה שוב.', counted_again: 'נספר שוב אחר כך.', stock_short: 'במלאי הכללי רשום פחות ממה שרשום על המדפים. צריך לתקן קודם את רישום המדף.', 'no-sql': 'השרת עוד לא מוכן לספירה. לא נרשם כלום.' };
