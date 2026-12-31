@@ -816,6 +816,7 @@
         if (!cfg) return;
         if (!token()) { toast('⚠️ ' + reasonText('auth'), 'error'); return; }
         closeDialog();
+        if (type === 'adjust' && window.KlilCount && window.KlilWarehouse) { window.KlilCount.open(); return; }
         profileDatalist();
         var d = document.createElement('div');
         d.id = 'klilInvDialog';
@@ -1066,6 +1067,13 @@
         _goShip: function () { var v = (document.getElementById('invShipOrder') || {}).value; if (!v) { toast('בחר הזמנה', 'error'); return; } closeDialog(); window.KlilPurchase.ship(v); },
         render: render,
         _submitIssue: submitIssue,
+        // לחלון הספירה (klil-count.js)
+        _in: {
+            profiles: getProfiles, token: token, rpc: rpc, reason: reasonText, toast: function (t) { toast(t, 'success'); },
+            lengths: function (pid) { return profileLengths(pid, balances()); },
+            reserved: function (pid, len, color) { var KP = window.KlilPurchase; return ((KP && KP._state && KP._state.avail) || []).reduce(function (t, a) { return t + (String(a.profile_id) === String(pid) && num(a.length_m) === num(len) && a.state === (color ? 'painted' : 'raw') && (a.color || '') === (color || '') ? num(a.reserved) : 0); }, 0); },
+            added: function (list) { list.forEach(function (m) { st.movements.push(m); }); saveCache(); render(); loadShelves().then(render); }
+        },
         _state: st
     };
 
