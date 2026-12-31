@@ -497,7 +497,8 @@
         // 31.12 (יורם: "אפשר בלי Enter?"): ציור תוך כדי כתיבה. התיבה שבה כותבים נשארת אותה תיבה, עם הפוקוס והסמן,
         // וגם מקום הגלילה בחלון נשאר
         var ob = el.querySelector('.box'), top = ob ? ob.scrollTop : 0;
-        el.innerHTML = '<div class="box klil-paint">' + (st.dlg.kind === 'send' ? sendHtml() : recvHtml()) + '</div>';
+        st.keeping = !!keep;
+        try { el.innerHTML = '<div class="box klil-paint">' + (st.dlg.kind === 'send' ? sendHtml() : recvHtml()) + '</div>'; } finally { st.keeping = false; }
         if (keep && keep.getAttribute) {
             var f = keep.getAttribute('data-f'), nw = f && el.querySelector('[data-f="' + f + '"]');
             if (nw) { nw.replaceWith(keep); try { keep.focus({ preventScroll: true }); } catch (e) {} }
@@ -602,7 +603,8 @@
         print: printNote,
         close: function () { if (!st.busy) { st.dlg = null; renderDlg(); } },
         dlgSet: function (k, v) {
-            if (!st.dlg) return;
+            // הוצאת התיבה מהמסך תוך כדי כתיבה מפעילה את onchange שלה. ציור נוסף באמצע הציור היה מוחק את הספרה הבאה
+            if (!st.dlg || st.keeping) return;
             if (k === 'orderNo') { openSend(v); return; }
             st.dlg[k] = v; renderDlg();
         },
