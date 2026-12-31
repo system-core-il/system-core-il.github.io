@@ -6066,6 +6066,9 @@ function getStageMeta(statusStr) {
 }
 
 // "סופק 13.12": תאריך האספקה ליד הסטטוס, רק בהזמנה שסופקה
+// 31.12 (יורם: "כולם קודם כל מראים את המספר הזמנה, ואז את השם"): שם באנגלית נצמד למספר ההזמנה שלפניו והסדר מתהפך.
+// סימן כיוון (בלתי נראה) אחרי המספר משאיר מספר ואז שם, כמו בכל שורה
+function klilRtlNums(s) { return String(s == null ? '' : s).replace(/([A-Z]{2}-\d[\w-]*)(?=\s*[(·,|])/g, '$1\u200F'); }
 // 31.12 (יורם: "היה צריך להיות רשום סופק חלקית או הגיע חלקית"): הזמנה שהגיע או יצא רק חלק ממנה. למנהל בלבד, ומוצג בלבד:
 // הסטטוס בשרת לא משתנה, ולכן גם לא הנעילות וההודעות ללקוח. הנתון מ-klil-ship.js
 function klilOrderPartial(o) {
@@ -9539,7 +9542,7 @@ function openSupplierOrderEditorModal(orderNumber) {
     supplierEditingOrderClone = JSON.parse(JSON.stringify(ord));
     const titleEl = document.getElementById('supEditorHeaderTitle');
     if (titleEl) {
-        titleEl.innerHTML = `✏️ עריכת הזמנה #${escapeXml(ord.orderNumber)} (${escapeXml(ord.businessName)}) - בתוך ממשק ספק`;
+        titleEl.innerHTML = `✏️ עריכת הזמנה #${escapeXml(ord.orderNumber)}\u200F (${escapeXml(ord.businessName)})\u200F - בתוך ממשק ספק`;
     }
     renderSupplierOrderEditorBody();
     document.getElementById('supplierOrderEditorOverlay').style.display = 'flex';
@@ -10789,7 +10792,7 @@ function renderGlobalAdminAuditLogDock() {
                 <span style="color:#38bdf8; font-weight:bold;">👤 ${escapeXml(item.adminName)}</span>
                 <span class="${badgeClass}">${escapeXml(item.actionTitle)}</span>
                 <span style="color:#fbbf24; font-weight:bold;">${escapeXml(item.targetEntity)}</span>
-                <span style="color:#e2e8f0;">— ${escapeXml(item.details)}</span>
+                <span style="color:#e2e8f0;">— ${klilRtlNums(escapeXml(item.details))}</span>
             </div>
         `;
     }).join('');
@@ -11111,7 +11114,7 @@ function renderFullAdminAuditLogTable() {
                 <td style="padding:8px; font-weight:bold; color:#002060;">👤 ${escapeXml(item.adminName)}</td>
                 <td style="padding:8px; font-weight:bold; color:${isDelete ? '#dc2626' : (isWarn ? '#d97706' : '#0f766e')};">${escapeXml(item.actionTitle)}</td>
                 <td style="padding:8px; font-weight:bold;">${escapeXml(item.targetEntity)}</td>
-                <td style="padding:8px; color:#1e293b;">${escapeXml(item.details)}</td>
+                <td style="padding:8px; color:#1e293b;">${klilRtlNums(escapeXml(item.details))}</td>
             </tr>
         `;
     }).join('');
@@ -11714,7 +11717,7 @@ function openReleaseFrozenOrderModal(orderNumber) {
     const c = klilCustomerOfOrder(o);
     const ov = klilCustDlg(
         '<div style="font-weight:bold; color:#002060; font-size:1.05rem; margin-bottom:8px;">שחרור הזמנה של לקוח מוקפא</div>' +
-        '<div style="font-weight:bold; background:#f1f5f9; border-radius:6px; padding:6px 10px; margin-bottom:8px;">הזמנה ' + escapeXml(o.orderNumber) + (c ? ' · ' + escapeXml(c.businessName || '') : '') + '</div>' +
+        '<div style="font-weight:bold; background:#f1f5f9; border-radius:6px; padding:6px 10px; margin-bottom:8px;">הזמנה ' + escapeXml(o.orderNumber) + (c ? '\u200F · ' + escapeXml(c.businessName || '') : '') + '</div>' +
         '<div style="margin-bottom:6px;">רק ההזמנה הזאת תמשיך בטיפול. הלקוח נשאר מוקפא.</div>' +
         '<textarea id="klilRelReason" rows="3" style="width:100%; box-sizing:border-box; border:1px solid #94a3b8; border-radius:7px; padding:8px; font-size:0.95rem;" placeholder="למה לשחרר? לדוגמה: ההזמנה הזאת שולמה מראש"></textarea>' +
         '<div style="display:flex; gap:8px; margin-top:10px;"><button type="button" id="klilRelOk" disabled style="background:#ffffff; color:#94a3b8; border:1.5px dashed #cbd5e1; padding:8px 18px; border-radius:7px; font-weight:bold; cursor:not-allowed;">אשר שחרור</button>' +
@@ -12687,7 +12690,7 @@ function klilOrdersOverdueBox() {
     box.style.cssText = 'background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:8px; padding:8px 12px; font-size:0.9rem; margin-bottom:10px;';
     box.innerHTML = `<b>${list.length === 1 ? 'הזמנה אחת עברה שבועיים מאז שעברה' : list.length + ' הזמנות עברו שבועיים מאז שעברו'} לטיפול</b>, כדאי לבדוק מה קורה ${list.length === 1 ? 'איתה' : 'איתן'}:` +
         '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">' +
-        list.slice(0, 12).map(x => `<span data-k="overdue-item" style="display:inline-flex; gap:4px; align-items:stretch; max-width:100%;"><button type="button" class="btn-mgr-edit" style="padding:6px 12px; font-size:0.85rem; min-width:0; white-space:normal; text-align:right; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(x.o.orderNumber)}')">${escapeXml(x.o.orderNumber)} · ${escapeXml(x.o.businessName || 'לא צוין')} · ${escapeXml(klilRowStageId(x.o.status))} · ${x.d} ימים${x.checked ? ' מהבדיקה האחרונה' : ''}</button><button type="button" class="btn-mgr-edit" data-k="overdue-checked" style="padding:6px 10px; font-size:0.85rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" title="מתחיל להזמנה עוד שבועיים" onclick="klilMarkOrderChecked('${escapeXml(x.o.orderNumber)}')">נבדק</button></span>`).join('') +
+        list.slice(0, 12).map(x => `<span data-k="overdue-item" style="display:inline-flex; gap:4px; align-items:stretch; max-width:100%;"><button type="button" class="btn-mgr-edit" style="padding:6px 12px; font-size:0.85rem; min-width:0; white-space:normal; text-align:right; background:#ffffff; color:#002060; border:1.5px solid #002060;" onclick="viewOrderInExcelDirectly('${escapeXml(x.o.orderNumber)}')">${escapeXml(x.o.orderNumber)}\u200F · ${escapeXml(x.o.businessName || 'לא צוין')}\u200F · ${escapeXml((klilOrderPartial(x.o) || {}).text || klilRowStageId(x.o.status))} · ${x.d} ימים${x.checked ? ' מהבדיקה האחרונה' : ''}</button><button type="button" class="btn-mgr-edit" data-k="overdue-checked" style="padding:6px 10px; font-size:0.85rem; white-space:nowrap; background:#ffffff; color:#002060; border:1.5px solid #002060;" title="מתחיל להזמנה עוד שבועיים" onclick="klilMarkOrderChecked('${escapeXml(x.o.orderNumber)}')">נבדק</button></span>`).join('') +
         (list.length > 12 ? `<span style="align-self:center;">ועוד ${list.length - 12}</span>` : '') + '</div>';
     return box;
 }
@@ -13945,7 +13948,7 @@ function openCustomerChatModal(preselectedOrderNum = '') {
     const ordSel = document.getElementById('custChatOrderSelect');
     if (ordSel) {
         ordSel.innerHTML = `<option value="">📦 כל ההזמנות</option>` +
-            custOrders.map(o => `<option value="${escapeXml(o.orderNumber)}">📦 #${escapeXml(o.orderNumber)} (${escapeXml(o.clientLabel || o.defaultColor || '')})</option>`).join('');
+            custOrders.map(o => `<option value="${escapeXml(o.orderNumber)}">📦 #${escapeXml(o.orderNumber)}\u200F (${escapeXml(o.clientLabel || o.defaultColor || '')})</option>`).join('');
         if (preselectedOrderNum) ordSel.value = preselectedOrderNum;
     }
 
@@ -14356,7 +14359,7 @@ function renderAdminChatFullView() {
     const totalUnreadAll = getTotalUnreadCountForAdmins();
 
     const ordOptionsHtml = `<option value="">📦 כל ההזמנות</option>` +
-        custOrders.map(o => `<option value="${escapeXml(o.orderNumber)}" ${o.orderNumber === prevOrdVal ? 'selected' : ''}>📦 #${escapeXml(o.orderNumber)} (${escapeXml(o.status)})</option>`).join('');
+        custOrders.map(o => `<option value="${escapeXml(o.orderNumber)}" ${o.orderNumber === prevOrdVal ? 'selected' : ''}>📦 #${escapeXml(o.orderNumber)}\u200F (${escapeXml(o.status)})</option>`).join('');
 
     headerEl.innerHTML = `
         <div class="wa-header-right-info">

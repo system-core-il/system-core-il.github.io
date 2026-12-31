@@ -557,7 +557,7 @@
         var d = st.dlg, x = byNumber(d.no), b = st.busy ? ' disabled' : '';
         if (!x) return '<div class="warn">התעודה לא נמצאה</div><button class="p-btn" onclick="KlilPaint.close()">סגור</button>';
         var h = '<h3>📥 קליטה מהמצבעה: ' + esc(x.dispatch_number) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(x.shop_name || '') +
-            ' · הזמנה ' + esc(x.order_number || '') + ' · ' + esc(x.customer_name || '') + '</div>';
+            ' · הזמנה ' + esc(x.order_number || '') + '\u200F · ' + esc(x.customer_name || '') + '</div>';
         h += '<div class="wrap"><table><thead><tr><th>פרופיל</th><th>צבע</th><th>נשלח</th><th>כבר התקבל</th><th>מתקבל עכשיו</th><th>משקל מחושב</th><th>משקל בפועל</th></tr></thead><tbody>';
         var split = splitTotal(d), calcTot = 0;
         (x.items || []).forEach(function (it, i) {

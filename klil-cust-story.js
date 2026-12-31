@@ -288,7 +288,7 @@
     function pos(S, no) {
         function put() {
             var b = S.el.querySelector('[data-po="' + no + '"]'), l = S.pos[no]; if (!b || !l || !l.length) return;
-            b.innerHTML = '<h5>הזמנות רכש להזמנה הזאת</h5>' + l.map(function (p) { return '<div>' + esc(p.po_number) + (p.supplier_name ? ', ' + esc(p.supplier_name) : '') + ': ' + esc(p.status) + (p.expected_date && !p.received_at ? ', צפוי ב-' + V().ui.fmt(p.expected_date) : '') + '</div>'; }).join('');
+            b.innerHTML = '<h5>הזמנות רכש להזמנה הזאת</h5>' + l.map(function (p) { return '<div>' + esc(p.po_number) + (p.supplier_name ? '\u200F, ' + esc(p.supplier_name) : '') + ': ' + esc(p.status) + (p.expected_date && !p.received_at ? ', צפוי ב-' + V().ui.fmt(p.expected_date) : '') + '</div>'; }).join('');
         }
         if (S.pos[no]) return put();
         rpc('klil_order_purchase', { p_token: tok(), p_order: no }).then(function (r) { if (!r.ok) return; S.pos[no] = arr(r.pos); put(); });

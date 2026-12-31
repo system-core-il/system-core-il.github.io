@@ -508,7 +508,7 @@
             '<button class="q-btn" style="margin-inline-start:8px" onclick="KlilQuotes.respSeen()">סמן הכול כנקרא</button>';
         list.slice(0, 20).forEach(function (x) {
             h += '<div style="margin-top:6px;padding-top:6px;border-top:1px solid #fde68a">' +
-                '<b>' + esc(x.quote_number) + '</b> · ' + esc(x.business_name || '') + ' · ' + (KIND[x.kind] || esc(x.kind)) +
+                '<b>' + esc(x.quote_number) + '</b>\u200F · ' + esc(x.business_name || '') + '\u200F · ' + (KIND[x.kind] || esc(x.kind)) +
                 (x.order_number ? ' · הזמנה <b>' + esc(x.order_number) + '</b>' : '') +
                 (x.text ? '<div style="color:#475569">' + esc(x.text) + '</div>' : '') +
                 ' <button class="q-btn" onclick="KlilQuotes.open(\'' + esc(x.quote_number) + '\')">פתח</button>' +

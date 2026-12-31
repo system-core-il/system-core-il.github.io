@@ -933,7 +933,7 @@
         var orders = getOrders().filter(function (o) { return o && o.orderNumber && Array.isArray(o.items) && o.items.length && !o.deletedAt && ['בטיפול', 'נשלח לצבע', 'מוכן לאספקה'].indexOf(String(o.status || '')) >= 0; })
             .sort(function (a, b) { return (b.orderSeq || 0) - (a.orderSeq || 0); });
         if (!orders.length) { toast('אין הזמנות בטיפול שאפשר להוציא.', 'info'); return; }
-        var opts = orders.map(function (o) { return '<option value="' + esc(o.orderNumber) + '">' + esc(o.orderNumber) + ' · ' + esc(o.businessName || '') + ' · ' + esc(o.status || '') + '</option>'; }).join('');
+        var opts = orders.map(function (o) { return '<option value="' + esc(o.orderNumber) + '">' + esc(o.orderNumber) + '\u200F · ' + esc(o.businessName || '') + '\u200F · ' + esc(o.status || '') + '</option>'; }).join('');
         var d = document.createElement('div');
         d.id = 'klilInvDialog';
         d.innerHTML = '<div class="dlg"><div class="dlg-h"><span>🚚 יציאה ללקוח</span><button type="button" onclick="KlilInventory._close()">✕</button></div>' +
@@ -954,7 +954,7 @@
             .sort(function (a, b) { return (b.orderSeq || 0) - (a.orderSeq || 0); });
         var opts = orders.map(function (o) {
             var done = issued[o.orderNumber];
-            return '<option value="' + esc(o.orderNumber) + '"' + (done ? ' disabled' : '') + '>' + esc(o.orderNumber) + ' · ' + esc(o.businessName || '') +
+            return '<option value="' + esc(o.orderNumber) + '"' + (done ? ' disabled' : '') + '>' + esc(o.orderNumber) + '\u200F · ' + esc(o.businessName || '') +
                 (o.clientLabel ? ' · ' + esc(o.clientLabel) : '') + ' · ' + esc(o.status || '') + (done ? ' (נופקה)' : '') + '</option>';
         }).join('');
         var d = document.createElement('div');

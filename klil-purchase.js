@@ -2532,7 +2532,7 @@
             var lateList = st.pos.filter(isLate).map(function (po) { return { po: po, d: Math.round((Date.parse(todayIso()) - Date.parse(po.expected_date)) / 86400000) }; })
                 .sort(function (x, y) { return y.d - x.d; });
             h += '<div class="warn"><b>' + lateCount + ' הזמנות רכש באיחור</b> (עברו את תאריך ההגעה הצפוי):<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">' +
-                lateList.slice(0, 12).map(function (x) { return '<a href="#" class="u-btn sm" onclick="KlilPurchase.editPo(\'' + jsq(x.po.po_number) + '\');return false">' + esc(x.po.po_number) + ' · ' + esc(x.po.supplier_name || '') + ' · ' + x.d + (x.d === 1 ? ' יום' : ' ימים') + '</a>'; }).join('') +
+                lateList.slice(0, 12).map(function (x) { return '<a href="#" class="u-btn sm" onclick="KlilPurchase.editPo(\'' + jsq(x.po.po_number) + '\');return false">' + esc(x.po.po_number) + '\u200F · ' + esc(x.po.supplier_name || '') + '\u200F · ' + x.d + (x.d === 1 ? ' יום' : ' ימים') + '</a>'; }).join('') +
                 (lateList.length > 12 ? '<span class="muted">ועוד ' + (lateList.length - 12) + '</span>' : '') + '</div></div>';
         }
         if (st.error) h += '<div class="warn">' + esc(st.error) + '</div>';
@@ -2968,7 +2968,7 @@
                 '<option value="">בחר הזמנה</option>' + (function () {
                     var list = pickableOrders(), cur = p.customer_order_number || '', has = false;
                     var o = list.map(function (x) { if (x.orderNumber === cur) has = true;
-                        return '<option value="' + esc(x.orderNumber) + '"' + (x.orderNumber === cur ? ' selected' : '') + '>' + esc(x.orderNumber + ' · ' + orderCustomer(x) + (x.status ? ' · ' + x.status : '')) + '</option>'; }).join('');
+                        return '<option value="' + esc(x.orderNumber) + '"' + (x.orderNumber === cur ? ' selected' : '') + '>' + esc(x.orderNumber + '\u200F · ' + orderCustomer(x) + (x.status ? ' · ' + x.status : '')) + '</option>'; }).join('');
                     return (cur && !has ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>' : '') + o;
                 })() + '</select>') : '') +
             '</div>';
@@ -3140,7 +3140,7 @@
         var h = '<h3>' + (open > 0 ? 'אספקה חלקית: ' : 'יציאה ללקוח: ') + esc(o.orderNumber) + '</h3><div class="muted" style="margin-bottom:8px">' + esc(orderCustomer(o)) +
             ' · המלאי יורד עכשיו' + (open > 0 ? '. מה שלא יוצא נשאר פתוח בהזמנה' : '') + '.</div>';
         if (!st.availLoaded) h += '<div class="muted">טוען מלאי…</div>';
-        h += '<div class="wrap"><table class="klil-cards"><thead><tr><th>פרופיל</th><th>אורך</th><th>ממלאי</th><th>בהזמנה</th><th>כבר יצא</th><th>זמין להזמנה</th><th>יוצא עכשיו</th><th>משקל (לא חובה)</th></tr></thead><tbody>';
+        h += '<div class="wrap"><table class="klil-cards"><thead><tr><th>פרופיל</th><th>אורך</th><th>ממלאי</th><th>בהזמנה</th><th>כבר יצא</th><th>זמין להזמנה</th><th>יוצא עכשיו</th><th>משקל</th></tr></thead><tbody>';
         (o.items || []).forEach(function (it, i) {
             var stt = d.state[i], c = stt === 'raw' ? '' : lineColor(o, it), len = num(it.length) || 6;
             var a = availRow(it.itemId, len, stt, c);
@@ -3153,7 +3153,8 @@
                 '<td class="w2" data-l="ממלאי">' + stateSelect(i, o, it, stt) + '</td><td data-l="בהזמנה">' + fmt(it.qty, 0) + '</td><td data-l="כבר יצא">' + fmt(shipped[i] || 0, 0) + '</td>' +
                 '<td data-l="זמין להזמנה" class="' + (can >= q ? 'free' : 'neg') + '">' + fmt(can, 0) + '</td>' +
                 '<td class="w2" data-l="יוצא עכשיו">' + (left > 0 ? '<input type="number" min="0" max="' + left + '" step="1" style="width:80px" value="' + esc(q) + '" onchange="KlilPurchase.dlgQty(' + i + ',this.value)">' : '✓') + '</td>' +
-                '<td class="w2" data-l="משקל (לא חובה)">' + (left > 0 ? '<span style="white-space:nowrap"><input type="number" min="0" step="0.1" style="width:80px" value="' + esc(d.kg[i] || '') + '" placeholder="' + (theo ? fmt(theo, 1) : '') + '" onchange="KlilPurchase.dlgKg(' + i + ',this.value)"> ק״ג</span>' : '') + '</td></tr>';
+                // 31.12 (יורם: "כבר קראנו בקליטה של המצבע... אז פה לא צריך"): המשקל מוצג בלבד, מהמשקל שרשום בהזמנה לפי הכמות שיוצאת
+                '<td data-l="משקל">' + fmt(theo, 1) + ' ק״ג</td></tr>';
         });
         h += '</tbody></table></div>';
         if (doneLines) h += '<div class="muted" style="margin-top:6px">' + doneLines + ' שורות כבר יצאו במלואן ולא מוצגות.</div>';
@@ -3393,7 +3394,7 @@
             (d.retUrl ? '<div style="margin:6px 0"><a class="u-btn go" href="' + esc(d.retUrl) + '" target="_blank" rel="noopener" onclick="KlilPurchase.piSet(\'retUrl\', \'\'); KlilPurchase.piSet(\'retErr\', \'\')">📧 פתח את המייל ב-Gmail</a></div>' : '') +
             '<div style="margin:8px 0">' + (d.retUrl ? 'אחרי שהמייל נפתח ונשלח' : 'המייל לתיקון נפתח ב-Gmail') + ' אל <b dir="ltr">' + esc(d.retTo || '') + '</b>.' + (d.retOk ? ' גרור את הקובץ למייל ולחץ שלח.' : '') + ' שלחת אותו?</div>' +
             '<div class="u-bar"><button class="u-btn go" onclick="KlilPurchase.piReturned()"' + b + '>✅ המייל נשלח</button><button class="u-btn" onclick="KlilPurchase.piSet(\'retBack\', true)"' + b + '>לא נשלח, חזרה לחלון</button></div>';
-        var h = '<h3>🧾 קלוט PI מהספק · ' + esc(d.no) + (po ? ' · ' + esc(po.supplier_name || '') : '') + '</h3>';
+        var h = '<h3>🧾 קלוט PI מהספק · ' + esc(d.no) + (po ? '\u200F · ' + esc(po.supplier_name || '') : '') + '</h3>';
         if (!po) return h + '<div class="warn">ההזמנה לא נמצאה.</div>';
         h += '<div class="muted" style="margin-bottom:6px">כאן טוענים את ה-PI שהספק שלח אלינו, כדי להשוות אותו להזמנה. את ה-PI החתום שולחים אחרי האישור, מהכפתור "📧 שלח PI חתום".</div>';
         if (d.saved && d.pi) h += '<div style="color:#15803d;font-weight:bold;margin-bottom:6px">ה-PI שמור בהזמנה' + (d.file ? ' (' + esc(d.file) + ')' : '') + '. אפשר לסגור ולהמשיך אחר כך.</div>';
