@@ -1,0 +1,7 @@
+<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><title>SHOW</title><style>body{margin:14px;background:#cbd5e1;display:flex;gap:16px}iframe{border:1px solid #64748b;border-radius:14px;background:#fff;flex:none}</style></head><body><script>
+// TEST PAGE ONLY. several states of the stock screens side by side, for a picture: ?w=&h=&go=a,b,c
+var q=new URLSearchParams(location.search),w=function(ms){return new Promise(function(r){setTimeout(r,ms)})},left=0;
+(async function(){var L=q.get('go').split(',').map(function(g){var f=document.createElement('iframe');f.style.width=q.get('w')+'px';f.style.height=q.get('h')+'px';document.body.appendChild(f);f.src='test-harness.html?r='+(q.get('r')||1)+'#run=inv&fit=1';return{g:g,f:f}});
+// one after the other, the first one last: only one page at a time can hold an open list
+for(var k=L.length-1;k>=0;k--){for(var i=0;i<300&&!/^READY/.test((L[k].f.contentDocument||{}).title||'');i++)await w(300);await L[k].f.contentWindow.__fitOpen(L[k].g);await w(400)}document.title='SHOWN'})();
+</script></body></html>
